@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from "@nuxt/ui";
 import type { JurnalAkun, JurnalAkunResponse, JurnalSchema } from "../model";
+import { getApiUrl } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
-import { API_URL } from "~/constants";
 import { formatRupiah } from "~/utils/format";
 import { getJurnalTotals, initJurnalFormdata, jurnalSchema, maxJurnalAmount } from "../model";
 
@@ -24,7 +24,7 @@ const {
   let total = 0;
   do {
     const response = await $fetch<JurnalAkunResponse>("/api/v1/master-akun", {
-      baseURL: API_URL,
+      baseURL: getApiUrl(),
       credentials: "include",
       query: { page, limit, search: "", kategori: "all" },
     });
@@ -56,7 +56,7 @@ async function onSubmit(event: FormSubmitEvent<JurnalSchema>) {
   isLoading.value = true;
   try {
     await $fetch("/api/v1/jurnal", {
-      baseURL: API_URL,
+      baseURL: getApiUrl(),
       method: "POST",
       credentials: "include",
       body: event.data,

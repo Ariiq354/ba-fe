@@ -3,9 +3,8 @@ import type { FormSubmitEvent } from "@nuxt/ui";
 import type { PengajuanPembiayaan, SimulasiMarginResponse } from "../model";
 import type { AnggotaOptionsResponse } from "~/features/simpanan/model";
 import { useDebounceFn } from "#imports";
-import { useApi } from "~/composables/fetch";
+import { getApiUrl, useApi } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
-import { API_URL } from "~/constants";
 import { getAnggotaOptions, paymentMethodOptions } from "~/features/simpanan/model";
 import { authClient, can } from "~/utils/auth";
 import { maxPembiayaanAmount, pembiayaanSchema } from "../model";
@@ -75,7 +74,7 @@ const fetchSimulasiMargin = useDebounceFn(
   async (body: ReturnType<typeof simulasiSchema.parse>, signal: AbortSignal) => {
     try {
       const result = await $fetch<SimulasiMarginResponse>("/api/v1/pembiayaan/simulasi-margin", {
-        baseURL: API_URL,
+        baseURL: getApiUrl(),
         method: "POST",
         credentials: "include",
         body,
@@ -143,7 +142,7 @@ async function onSubmit(event: FormSubmitEvent<PengajuanPembiayaan>) {
   isLoading.value = true;
   try {
     await $fetch("/api/v1/pembiayaan", {
-      baseURL: API_URL,
+      baseURL: getApiUrl(),
       method: "POST",
       credentials: "include",
       retry: 0,

@@ -6,10 +6,9 @@ import SelectKecamatan from "~/components/select/SelectKecamatan.vue";
 import SelectKelurahan from "~/components/select/SelectKelurahan.vue";
 import SelectKota from "~/components/select/SelectKota.vue";
 import SelectProvinsi from "~/components/select/SelectProvinsi.vue";
-import { useApi } from "~/composables/fetch";
+import { getApiUrl, useApi } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
 import { useUploadFile } from "~/composables/upload";
-import { API_URL } from "~/constants";
 import { authClient } from "~/utils/auth";
 
 interface UserProfile {
@@ -93,7 +92,8 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
       imageAction = "remove";
     }
 
-    await $fetch(`${API_URL}/api/v1/pengguna/profile`, {
+    await $fetch("/api/v1/pengguna/profile", {
+      baseURL: getApiUrl(),
       method: "PATCH",
       credentials: "include",
       body: {

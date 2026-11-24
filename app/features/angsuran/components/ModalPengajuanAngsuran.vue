@@ -3,9 +3,8 @@ import type { FormSubmitEvent } from "@nuxt/ui";
 import type { PengajuanAngsuran } from "../model";
 import type { PembiayaanOptionsResponse } from "~/features/pembiayaan/model";
 import type { AnggotaOptionsResponse } from "~/features/simpanan/model";
-import { useApi } from "~/composables/fetch";
+import { getApiUrl, useApi } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
-import { API_URL } from "~/constants";
 import { getPembiayaanOptionsKey } from "~/features/pembiayaan/data";
 import { getAnggotaOptions, paymentMethodOptions } from "~/features/simpanan/model";
 import { authClient, can } from "~/utils/auth";
@@ -116,7 +115,7 @@ async function onSubmit(event: FormSubmitEvent<PengajuanAngsuran>) {
   isLoading.value = true;
   try {
     await $fetch("/api/v1/angsuran", {
-      baseURL: API_URL,
+      baseURL: getApiUrl(),
       method: "POST",
       credentials: "include",
       retry: 0,

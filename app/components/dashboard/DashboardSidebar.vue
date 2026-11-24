@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from "@nuxt/ui";
+import { getImageUrl } from "~/composables/fetch";
 import { openModal } from "~/composables/modal";
 import { extractErrorMessage, useToastError } from "~/composables/toast";
-import { IMAGE_URL } from "~/constants";
 import ModalChangePassword from "~/features/auth/components/ModalChangePassword.vue";
 import ModalImpersonate from "~/features/auth/components/ModalImpersonate.vue";
 import ModalChangeProfile from "~/features/pengguna/components/ModalChangeProfile.vue";
@@ -12,9 +12,11 @@ import DashboardNavigationMenu from "./DashboardNavigationMenu.vue";
 const session = authClient.useSession();
 const isImpersonating = computed(() => !!session.value.data?.session.impersonatedBy);
 const isReturning = ref(false);
+const isSigningOut = ref(false);
+const isBusy = computed(() => isReturning.value || isSigningOut.value);
 
 async function stopImpersonating() {
-  if (isReturning.value || !isImpersonating.value) return;
+  if (isBusy.value || !isImpersonating.value) return;
   isReturning.value = true;
   try {
     const { error } = await authClient.admin.stopImpersonating();
@@ -27,12 +29,21 @@ async function stopImpersonating() {
 }
 
 async function signOut() {
+  if (isBusy.value) return;
+  isSigningOut.value = true;
   try {
-    await authClient.signOut();
-
-    await navigateTo("/");
-  } catch {
-    useToastError("Gagal Keluar", "Terjadi kesalahan saat keluar, silahkan coba lagi.");
+    const { error } = await authClient.signOut();
+    if (error) {
+      throw new Error(error.message || "Terjadi kesalahan saat keluar, silakan coba lagi.");
+    }
+    clearNuxtData();
+    await navigateTo("/", { replace: true });
+  } catch (error) {
+    useToastError(
+      "Gagal Keluar",
+      extractErrorMessage(error, "Terjadi kesalahan saat keluar, silakan coba lagi."),
+    );
+    isSigningOut.value = false;
   }
 }
 
@@ -41,9 +52,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
     {
       label: session.value.data?.user.name ?? "User",
       avatar: {
-        src: session.value.data?.user.image
-          ? `${IMAGE_URL}/${session.value.data.user.image}`
-          : undefined,
+        src: getImageUrl(session.value.data?.user.image),
         alt: session.value.data?.user.name ?? "User",
         loading: "lazy",
       },
@@ -54,13 +63,13 @@ const items = computed<DropdownMenuItem[][]>(() => [
     {
       label: "Profil",
       icon: "i-tabler-user",
-      disabled: isReturning.value,
+      disabled: isBusy.value,
       onSelect: () => openModal(ModalChangeProfile),
     },
     {
       label: "Ubah Password",
       icon: "i-tabler-lock-password",
-      disabled: isReturning.value,
+      disabled: isBusy.value,
       onSelect: () => openModal(ModalChangePassword),
     },
     ...(isImpersonating.value
@@ -68,7 +77,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
           {
             label: "Kembali ke akun saya",
             icon: "i-tabler-arrow-back-up",
-            disabled: isReturning.value,
+            disabled: isBusy.value,
             onSelect: stopImpersonating,
           },
         ]
@@ -77,6 +86,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
             {
               label: "Masuk sebagai pengguna",
               icon: "i-tabler-user-share",
+              disabled: isBusy.value,
               onSelect: () => openModal(ModalImpersonate),
             },
           ]
@@ -87,7 +97,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
       label: "Keluar",
       icon: "i-tabler-logout",
       color: "error",
-      disabled: isReturning.value,
+      disabled: isBusy.value,
       onSelect: signOut,
     },
   ],
@@ -121,7 +131,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
       <UDropdownMenu :items="items" :ui="{ content: 'w-(--reka-dropdown-menu-trigger-width)' }">
         <UButton
           :avatar="{
-            src: session.data?.user.image ? `${IMAGE_URL}/${session.data.user.image}` : undefined,
+            src: getImageUrl(session.data?.user.image),
             alt: session.data?.user.name ?? 'User',
             loading: 'lazy',
           }"

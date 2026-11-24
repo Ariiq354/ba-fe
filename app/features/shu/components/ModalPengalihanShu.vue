@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ReferensiShu } from "../model";
+import { getApiUrl } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
-import { API_URL } from "~/constants";
 
 const props = defineProps<{ referensi: ReferensiShu; refresh: () => Promise<void> }>();
 const emit = defineEmits<{ close: [] }>();
@@ -15,7 +15,7 @@ async function onConfirm() {
   isLoading.value = true;
   try {
     await $fetch("/api/v1/shu/pengalihan", {
-      baseURL: API_URL,
+      baseURL: getApiUrl(),
       method: "POST",
       credentials: "include",
       body: { tahun: props.referensi.tahun },

@@ -6,7 +6,7 @@ import DataTable from "~/components/table/DataTable.vue";
 import { useApi } from "~/composables/fetch";
 import { openModal } from "~/composables/modal";
 import { usePaginatedRefresh } from "~/composables/pagination";
-import { API_URL, PAGE_SIZE } from "~/constants";
+import { PAGE_SIZE } from "~/constants";
 import ModalAkun from "./components/ModalAkun.vue";
 import { akunColumns, kategoriFilterOptions } from "./model";
 
@@ -38,7 +38,7 @@ function deleteAkun(ids: string[]) {
   openModal(ModalConfirmDelete, {
     title: "Hapus Akun",
     description: `Apakah Anda yakin ingin menghapus ${ids.length} akun yang dipilih?`,
-    path: `${API_URL}/api/v1/master-akun`,
+    path: "/api/v1/master-akun",
     body: { ids },
     refresh: refreshList,
   });

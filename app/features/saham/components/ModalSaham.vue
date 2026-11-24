@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from "@nuxt/ui";
 import type { SahamSchema } from "../model";
+import { getApiUrl } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
-import { API_URL } from "~/constants";
 import { initSahamFormdata, sahamSchema } from "../model";
 import HargaSahamRealtime from "./HargaSahamRealtime.vue";
 
@@ -19,7 +19,7 @@ async function onSubmit(event: FormSubmitEvent<SahamSchema>) {
 
   try {
     await $fetch("/api/v1/master-saham", {
-      baseURL: API_URL,
+      baseURL: getApiUrl(),
       method: "POST",
       credentials: "include",
       body: event.data,

@@ -1,32 +1,49 @@
 import type { statement } from "~/utils/permissions";
 import { adminClient, inferAdditionalFields, usernameClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/vue";
-import { API_URL } from "~/constants";
+import { getApiUrl } from "~/composables/fetch";
 import { ac, roles } from "~/utils/permissions";
 
-export const authClient = createAuthClient({
-  baseURL: API_URL,
-  fetchOptions: {
-    credentials: "include",
+function createAppAuthClient(baseURL: string) {
+  return createAuthClient({
+    baseURL,
+    fetchOptions: {
+      credentials: "include",
+    },
+    plugins: [
+      usernameClient(),
+      adminClient({ ac, roles }),
+      inferAdditionalFields({
+        user: {
+          noHp: {
+            type: "string",
+            required: true,
+            input: true,
+          },
+          idKelompok: {
+            type: "number",
+            required: true,
+            input: true,
+          },
+        },
+      }),
+    ],
+  });
+}
+
+type AppAuthClient = ReturnType<typeof createAppAuthClient>;
+
+let cachedAuthClient: AppAuthClient | undefined;
+
+function getAuthClient(): AppAuthClient {
+  cachedAuthClient ??= createAppAuthClient(getApiUrl());
+  return cachedAuthClient;
+}
+
+export const authClient = new Proxy({} as AppAuthClient, {
+  get(_target, prop) {
+    return Reflect.get(getAuthClient(), prop);
   },
-  plugins: [
-    usernameClient(),
-    adminClient({ ac, roles }),
-    inferAdditionalFields({
-      user: {
-        noHp: {
-          type: "string",
-          required: true,
-          input: true,
-        },
-        idKelompok: {
-          type: "number",
-          required: true,
-          input: true,
-        },
-      },
-    }),
-  ],
 });
 
 type Resource = keyof typeof statement;

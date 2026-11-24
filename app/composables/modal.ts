@@ -5,6 +5,7 @@ export function openModal<T extends Component>(component: T, props?: ComponentPr
   const overlay = useOverlay();
   const modal = overlay.create(component, {
     props,
+    destroyOnClose: true,
   });
 
   return modal.open();

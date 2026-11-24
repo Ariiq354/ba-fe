@@ -8,7 +8,10 @@ import { authClient } from "~/utils/auth";
 import { shuColumns } from "./model";
 
 const session = authClient.useSession();
-const actorId = computed(() => Number(session.value.data?.user.id));
+const actorId = computed(() => {
+  const id = Number(session.value.data?.user.id);
+  return Number.isFinite(id) ? id : undefined;
+});
 const isAdmin = computed(() => session.value.data?.user.role === "admin");
 const tahun = ref(new Date().getFullYear());
 const selection = ref<number>();
@@ -23,16 +26,19 @@ const {
   watch: [isAdmin],
 });
 const memberOptions = computed(() => [
-  { label: `${session.value.data?.user.name ?? "Saya"} (Saya)`, value: actorId.value },
+  ...(actorId.value !== undefined
+    ? [{ label: `${session.value.data?.user.name ?? "Saya"} (Saya)`, value: actorId.value }]
+    : []),
   ...getAnggotaOptions(members.value?.data ?? []).filter(
     (member) => member.value !== actorId.value,
   ),
 ]);
 const userId = computed({
   get: () => (isAdmin.value ? (selection.value ?? actorId.value) : actorId.value),
-  set: (value: number) => {
+  set: (value: number | undefined) => {
     if (
       isAdmin.value &&
+      value !== undefined &&
       memberOptions.value.some(
         (member) => member.value === value && !("disabled" in member && member.disabled),
       )
@@ -41,12 +47,15 @@ const userId = computed({
     }
   },
 });
+const hasUserId = computed(() => userId.value !== undefined);
 watch([actorId, isAdmin], () => {
   selection.value = undefined;
 });
 
 const { data, status, error, refresh } = useApi<ShuResponse>("/api/v1/shu", {
   query: { tahun, userId },
+  enabled: hasUserId,
+  watch: [hasUserId],
 });
 function updateTahun(value: number) {
   if (Number.isInteger(value) && value >= 1 && value <= 9999) tahun.value = value;
@@ -101,7 +110,7 @@ function updateTahun(value: number) {
         v-else
         :data="status === 'success' ? (data?.data ?? []) : []"
         :columns="shuColumns"
-        :loading="status === 'pending'"
+        :loading="session.isPending || status === 'pending'"
       >
         <template #empty>
           <p class="py-8 text-center text-muted">Belum ada SHU untuk tahun ini.</p>

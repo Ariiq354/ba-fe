@@ -6,7 +6,7 @@ import DataTable from "~/components/table/DataTable.vue";
 import { useApi } from "~/composables/fetch";
 import { openModal } from "~/composables/modal";
 import { usePaginatedRefresh } from "~/composables/pagination";
-import { API_URL, PAGE_SIZE } from "~/constants";
+import { PAGE_SIZE } from "~/constants";
 import ModalMasterInputTransaksi from "./components/ModalMasterInputTransaksi.vue";
 import { masterInputTransaksiColumns, statusFilterOptions } from "./model";
 
@@ -45,7 +45,7 @@ function deleteTemplates(ids: number[]) {
   openModal(ModalConfirmDelete, {
     title: "Hapus Master Input",
     description: `Hapus ${ids.length} master input yang dipilih?`,
-    path: `${API_URL}/api/v1/master-input-transaksi`,
+    path: "/api/v1/master-input-transaksi",
     body: { ids },
     refresh: refreshList,
   });

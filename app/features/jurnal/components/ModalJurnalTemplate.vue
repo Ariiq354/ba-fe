@@ -5,8 +5,8 @@ import type {
   MasterInputTransaksiResponse,
 } from "~/features/master-input-transaksi/model";
 import type { JurnalTemplateSchema } from "../model";
+import { getApiUrl } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
-import { API_URL } from "~/constants";
 import { initJurnalTemplateFormdata, jurnalTemplateSchema, maxJurnalAmount } from "../model";
 
 const props = defineProps<{ refresh: () => Promise<void> }>();
@@ -26,7 +26,7 @@ const {
   let total = 0;
   do {
     const response = await $fetch<MasterInputTransaksiResponse>("/api/v1/master-input-transaksi", {
-      baseURL: API_URL,
+      baseURL: getApiUrl(),
       credentials: "include",
       query: { page, limit, search: "", isActive: true },
     });
@@ -53,7 +53,7 @@ async function onSubmit(event: FormSubmitEvent<JurnalTemplateSchema>) {
   isLoading.value = true;
   try {
     await $fetch("/api/v1/jurnal/template", {
-      baseURL: API_URL,
+      baseURL: getApiUrl(),
       method: "POST",
       credentials: "include",
       body: event.data,

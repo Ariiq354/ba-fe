@@ -2,9 +2,8 @@
 import type { FormSubmitEvent } from "@nuxt/ui";
 import type { TambahAngsuranEksternal } from "../model";
 import type { PembiayaanEksternalOptionsResponse } from "~/features/pembiayaan-eksternal/model";
-import { useApi } from "~/composables/fetch";
+import { getApiUrl, useApi } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
-import { API_URL } from "~/constants";
 import { PEMBIAYAAN_EKSTERNAL_OPTIONS_KEY } from "~/features/pembiayaan-eksternal/data";
 import { maxExternalAmount } from "~/features/pembiayaan-eksternal/model";
 import { getJakartaDate } from "~/utils/date";
@@ -64,7 +63,7 @@ async function onSubmit(event: FormSubmitEvent<TambahAngsuranEksternal>) {
   isLoading.value = true;
   try {
     await $fetch("/api/v1/angsuran-eksternal", {
-      baseURL: API_URL,
+      baseURL: getApiUrl(),
       credentials: "include",
       method: "POST",
       retry: 0,

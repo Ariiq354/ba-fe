@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from "@nuxt/ui";
 import type { SetoranTabungan } from "../model";
+import { getApiUrl } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
-import { API_URL } from "~/constants";
 import { maxSimpananAmount, paymentMethodOptions, setoranTabunganSchema } from "../model";
 
 const props = defineProps<{
@@ -25,7 +25,7 @@ async function onSubmit(event: FormSubmitEvent<SetoranTabungan>) {
   isLoading.value = true;
   try {
     await $fetch("/api/v1/simpanan/mutasi/setoran/tabungan", {
-      baseURL: API_URL,
+      baseURL: getApiUrl(),
       method: "POST",
       credentials: "include",
       body: event.data,

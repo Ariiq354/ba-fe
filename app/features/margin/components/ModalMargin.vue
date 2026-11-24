@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from "@nuxt/ui";
 import type { Margin, MarginSchema } from "../model";
+import { getApiUrl } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
-import { API_URL } from "~/constants";
 import { initMarginFormdata, jaminanOptions, marginSchema } from "../model";
 
 const props = defineProps<{
@@ -36,7 +36,7 @@ async function onSubmit(event: FormSubmitEvent<MarginSchema>) {
     await $fetch(
       props.margin ? `/api/v1/master-margin/${props.margin.id}` : "/api/v1/master-margin",
       {
-        baseURL: API_URL,
+        baseURL: getApiUrl(),
         method: props.margin ? "PATCH" : "POST",
         credentials: "include",
         body: event.data,

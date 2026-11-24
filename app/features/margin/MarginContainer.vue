@@ -5,7 +5,7 @@ import DataTable from "~/components/table/DataTable.vue";
 import { useApi } from "~/composables/fetch";
 import { openModal } from "~/composables/modal";
 import { usePaginatedRefresh } from "~/composables/pagination";
-import { API_URL, PAGE_SIZE } from "~/constants";
+import { PAGE_SIZE } from "~/constants";
 import ModalMargin from "./components/ModalMargin.vue";
 import { marginColumns } from "./model";
 
@@ -26,7 +26,7 @@ function deleteMargin(ids: number[]) {
   openModal(ModalConfirmDelete, {
     title: "Hapus Margin",
     description: `Apakah Anda yakin ingin menghapus ${ids.length} margin yang dipilih?`,
-    path: `${API_URL}/api/v1/master-margin`,
+    path: "/api/v1/master-margin",
     body: { ids },
     refresh: refreshList,
   });

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from "@nuxt/ui";
 import type { GenerateShu, ReferensiShu } from "../model";
+import { getApiUrl } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
-import { API_URL } from "~/constants";
 import { formatRupiah } from "~/utils/format";
 import { generateShuSchema } from "../model";
 
@@ -18,7 +18,7 @@ async function onSubmit(event: FormSubmitEvent<GenerateShu>) {
   isLoading.value = true;
   try {
     await $fetch("/api/v1/shu", {
-      baseURL: API_URL,
+      baseURL: getApiUrl(),
       method: "POST",
       credentials: "include",
       body: { tahun: props.referensi.tahun, totalShu: event.data.totalShu },

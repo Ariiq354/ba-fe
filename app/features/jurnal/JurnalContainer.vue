@@ -6,7 +6,7 @@ import DataTable from "~/components/table/DataTable.vue";
 import { useApi } from "~/composables/fetch";
 import { openModal } from "~/composables/modal";
 import { usePaginatedRefresh } from "~/composables/pagination";
-import { API_URL, PAGE_SIZE } from "~/constants";
+import { PAGE_SIZE } from "~/constants";
 import ModalDetailJurnal from "./components/ModalDetailJurnal.vue";
 import ModalJurnal from "./components/ModalJurnal.vue";
 import ModalJurnalTemplate from "./components/ModalJurnalTemplate.vue";
@@ -54,7 +54,7 @@ function deleteJurnal(ids: number[]) {
   openModal(ModalConfirmDelete, {
     title: "Hapus Jurnal",
     description: `Apakah Anda yakin ingin menghapus ${ids.length} jurnal beserta seluruh rincian akunnya?`,
-    path: `${API_URL}/api/v1/jurnal`,
+    path: "/api/v1/jurnal",
     body: { ids },
     refresh: refreshList,
   });

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Pengguna, VerifikasiPenggunaResponse } from "../model";
+import { getApiUrl, getImageUrl } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
-import { API_URL, IMAGE_URL } from "~/constants";
 import { formatPenggunaDate, formatPenggunaRole, getPenggunaStatus } from "../model";
 
 const props = defineProps<{
@@ -11,9 +11,7 @@ const props = defineProps<{
 const emit = defineEmits<{ close: [] }>();
 const isLoading = ref(false);
 const canVerify = computed(() => getPenggunaStatus(props.pengguna) === "pending");
-const imageSrc = computed(() =>
-  props.pengguna.image ? `${IMAGE_URL}/${props.pengguna.image}` : undefined,
-);
+const imageSrc = computed(() => getImageUrl(props.pengguna.image));
 
 async function onVerify() {
   if (isLoading.value || !canVerify.value) return;
@@ -24,7 +22,7 @@ async function onVerify() {
     result = await $fetch<VerifikasiPenggunaResponse>(
       `/api/v1/pengguna/${props.pengguna.id}/verifikasi`,
       {
-        baseURL: API_URL,
+        baseURL: getApiUrl(),
         method: "PATCH",
         credentials: "include",
       },

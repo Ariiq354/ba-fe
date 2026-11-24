@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from "@nuxt/ui";
 import type { HargaSaham, PembelianSaham, SaldoSimpanan } from "../model";
-import { useApi } from "~/composables/fetch";
+import { getApiUrl, useApi } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
-import { API_URL } from "~/constants";
 import { formatRupiah } from "~/utils/format";
 import { getSaldoSimpananKey } from "../data";
 import { maxSimpananAmount, setoranSahamSchema, sharePaymentMethodOptions } from "../model";
@@ -100,7 +99,7 @@ async function onSubmit(event: FormSubmitEvent<PembelianSaham>) {
   const paidFromTabungan = event.data.metodePembayaran === "Tabungan";
   try {
     await $fetch("/api/v1/simpanan/mutasi/setoran/saham", {
-      baseURL: API_URL,
+      baseURL: getApiUrl(),
       method: "POST",
       credentials: "include",
       body: event.data,

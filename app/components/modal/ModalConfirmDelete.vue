@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { getApiUrl } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
 
 const props = defineProps<{
@@ -16,6 +17,7 @@ async function onClick() {
   loading.value = true;
   try {
     await $fetch(props.path, {
+      baseURL: getApiUrl(),
       method: "DELETE",
       body: props.body,
       credentials: "include",

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from "@nuxt/ui";
 import type { Pemindahbukuan, RejectPemindahbukuan } from "../model";
+import { getApiUrl } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
-import { API_URL } from "~/constants";
 import { formatRupiah } from "~/utils/format";
 import {
   formatPemindahbukuanValue,
@@ -59,7 +59,7 @@ async function onConfirm(alasanPenolakan?: string) {
         ? "/api/v1/pemindahbukuan"
         : `/api/v1/pemindahbukuan/${props.transfer.id}/${props.action}`,
       {
-        baseURL: API_URL,
+        baseURL: getApiUrl(),
         method: props.action === "cancel" ? "DELETE" : "PATCH",
         credentials: "include",
         body:

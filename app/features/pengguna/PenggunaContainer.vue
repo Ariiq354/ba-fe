@@ -2,11 +2,11 @@
 import type { Pengguna, PenggunaResponse, RolePengguna, StatusPenggunaFilter } from "./model";
 import InputSearch from "~/components/input/InputSearch.vue";
 import DataTable from "~/components/table/DataTable.vue";
-import { useApi } from "~/composables/fetch";
+import { getImageUrl, useApi } from "~/composables/fetch";
 import { openModal } from "~/composables/modal";
 import { usePaginatedRefresh } from "~/composables/pagination";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
-import { IMAGE_URL, PAGE_SIZE } from "~/constants";
+import { PAGE_SIZE } from "~/constants";
 import { authClient } from "~/utils/auth";
 import ModalDetailPengguna from "./components/ModalDetailPengguna.vue";
 import {
@@ -153,7 +153,7 @@ async function setPenggunaRole(pengguna: Pengguna, value: unknown) {
           <template #name-cell="{ row }">
             <div class="flex items-center gap-3">
               <UAvatar
-                :src="row.original.image ? `${IMAGE_URL}/${row.original.image}` : undefined"
+                :src="getImageUrl(row.original.image)"
                 :alt="row.original.name"
                 size="lg"
                 loading="lazy"

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from "@nuxt/ui";
 import type { Akun, AkunSchema } from "../model";
+import { getApiUrl } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
-import { API_URL } from "~/constants";
 import { akunSchema, initAkunFormdata, kategoriOptions, normalBalanceOptions } from "../model";
 
 const props = defineProps<{
@@ -23,7 +23,7 @@ async function onSubmit(event: FormSubmitEvent<AkunSchema>) {
         ? `/api/v1/master-akun/${encodeURIComponent(props.akun.id)}`
         : "/api/v1/master-akun",
       {
-        baseURL: API_URL,
+        baseURL: getApiUrl(),
         method: props.akun ? "PATCH" : "POST",
         credentials: "include",
         body: event.data,

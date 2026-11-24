@@ -6,8 +6,8 @@ import type {
   MasterInputTransaksi,
   MasterInputTransaksiSchema,
 } from "../model";
+import { getApiUrl } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
-import { API_URL } from "~/constants";
 import {
   getMasterInputTransaksiChanges,
   initMasterInputTransaksiFormdata,
@@ -34,7 +34,7 @@ const {
   let total = 0;
   do {
     const response = await $fetch<MasterInputAkunResponse>("/api/v1/master-akun", {
-      baseURL: API_URL,
+      baseURL: getApiUrl(),
       credentials: "include",
       query: { page, limit, search: "", kategori: "all" },
     });
@@ -103,7 +103,7 @@ async function onSubmit(event: FormSubmitEvent<MasterInputTransaksiSchema>) {
         ? `/api/v1/master-input-transaksi/${props.template.id}`
         : "/api/v1/master-input-transaksi",
       {
-        baseURL: API_URL,
+        baseURL: getApiUrl(),
         method: props.template ? "PATCH" : "POST",
         credentials: "include",
         body,

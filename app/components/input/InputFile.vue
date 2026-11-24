@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { IMAGE_URL } from "~/constants";
+import { getImageUrl } from "~/composables/fetch";
 
 defineProps<{
   disabled: boolean;
@@ -19,7 +19,7 @@ const file = defineModel<File | undefined | null>("file", {
 <template>
   <div v-if="foto" class="group relative w-40">
     <NuxtImg
-      :src="`${IMAGE_URL}/${foto}`"
+      :src="getImageUrl(foto)"
       class="ring-1 ring-muted rounded-lg object-cover object-center aspect-square w-40"
     />
     <UButton

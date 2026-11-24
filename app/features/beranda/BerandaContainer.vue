@@ -24,6 +24,13 @@ const grafikLaba = computed(() =>
     laba: row.laba,
   })),
 );
+const periodeLaba = computed(() => {
+  const years = (data.value?.grafikLabaTahunan ?? []).map((row) => row.tahun);
+  if (!years.length) return undefined;
+  const minYear = Math.min(...years);
+  const maxYear = Math.max(...years);
+  return minYear === maxYear ? String(minYear) : `${minYear} - ${maxYear}`;
+});
 const perubahan = computed(() => {
   const saham = data.value?.hargaSaham;
   if (saham?.perubahanNominal == null) return undefined;
@@ -135,9 +142,8 @@ const perubahan = computed(() => {
 
       <UCard class="min-w-0">
         <h2 class="font-semibold text-highlighted">Laba Tahunan</h2>
-        <p class="mt-1 text-sm text-muted">
-          {{ data.grafikPembiayaanTahunan.periodeMulai.slice(0, 4) }} -
-          {{ data.grafikPembiayaanTahunan.periodeSelesai.slice(0, 4) }}
+        <p v-if="periodeLaba" class="mt-1 text-sm text-muted">
+          {{ periodeLaba }}
         </p>
         <div v-if="grafikLaba.length" class="mt-6 overflow-x-auto">
           <UChart
