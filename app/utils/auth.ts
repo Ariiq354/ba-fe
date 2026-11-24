@@ -1,7 +1,6 @@
 import type { statement } from "~/utils/permissions";
 import { adminClient, inferAdditionalFields, usernameClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/vue";
-import { getApiUrl } from "~/composables/fetch";
 import { ac, roles } from "~/utils/permissions";
 
 function createAppAuthClient(baseURL: string) {
@@ -32,11 +31,37 @@ function createAppAuthClient(baseURL: string) {
 }
 
 type AppAuthClient = ReturnType<typeof createAppAuthClient>;
+type SessionData = Awaited<ReturnType<AppAuthClient["getSession"]>>["data"];
+
+const SESSION_CACHE_TTL_MS = 30_000;
 
 let cachedAuthClient: AppAuthClient | undefined;
+let cachedSession: { value: SessionData; expiresAt: number } | undefined;
+let pendingSession: Promise<SessionData> | undefined;
+let sessionCacheVersion = 0;
+
+export function clearSessionCache() {
+  sessionCacheVersion++;
+  cachedSession = undefined;
+  pendingSession = undefined;
+}
 
 function getAuthClient(): AppAuthClient {
-  cachedAuthClient ??= createAppAuthClient(getApiUrl());
+  if (!cachedAuthClient) {
+    const instance = createAppAuthClient(useRuntimeConfig().public.apiUrl);
+    instance.$store.listen("$sessionSignal", () => {
+      clearSessionCache();
+    });
+    instance.$store.atoms.session?.listen((state) => {
+      if (!state.isPending && !state.isRefetching && !state.error) {
+        cachedSession = {
+          value: state.data,
+          expiresAt: Date.now() + SESSION_CACHE_TTL_MS,
+        };
+      }
+    });
+    cachedAuthClient = instance;
+  }
   return cachedAuthClient;
 }
 
@@ -46,11 +71,51 @@ export const authClient = new Proxy({} as AppAuthClient, {
   },
 });
 
+export async function getSessionCached(force = false): Promise<SessionData> {
+  const now = Date.now();
+  if (!force && cachedSession && now < cachedSession.expiresAt) {
+    return cachedSession.value;
+  }
+
+  if (!pendingSession) {
+    const version = sessionCacheVersion;
+    const request = (async () => {
+      const { data } = await authClient.getSession();
+      if (version === sessionCacheVersion) {
+        cachedSession = {
+          value: data,
+          expiresAt: Date.now() + SESSION_CACHE_TTL_MS,
+        };
+        if (data) {
+          authClient.hydrateSession(data);
+        }
+      }
+      return data;
+    })().finally(() => {
+      if (pendingSession === request) {
+        pendingSession = undefined;
+      }
+    });
+    pendingSession = request;
+  }
+
+  return pendingSession;
+}
+
+type RoleName = keyof typeof roles;
 type Resource = keyof typeof statement;
 type Action<R extends Resource> = (typeof statement)[R][number];
 
-function isRegisteredRole(role: string): role is keyof typeof roles {
+function isRegisteredRole(role: string): role is RoleName {
   return Object.hasOwn(roles, role);
+}
+
+function parseRoles(role: string | null | undefined): RoleName[] {
+  return (role?.split(",") ?? []).map((value) => value.trim()).filter(isRegisteredRole);
+}
+
+export function hasRole(role: string | null | undefined, target: RoleName) {
+  return parseRoles(role).includes(target);
 }
 
 export function can<R extends Resource>(
@@ -58,15 +123,10 @@ export function can<R extends Resource>(
   resource: R,
   action: Action<R>,
 ) {
-  return (role?.split(",") ?? []).some((value) => {
-    const roleName = value.trim();
-    if (!isRegisteredRole(roleName)) {
-      return false;
-    }
-
-    return authClient.admin.checkRolePermission({
+  return parseRoles(role).some((roleName) =>
+    authClient.admin.checkRolePermission({
       role: roleName,
       permissions: { [resource]: [action] } as any,
-    });
-  });
+    }),
+  );
 }

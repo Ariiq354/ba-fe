@@ -1,13 +1,15 @@
 import type { TableColumn } from "@nuxt/ui";
+import type { Akun } from "~/features/akun/model";
 import { z } from "zod";
+import { formatDate, getJakartaDate } from "~/utils/date";
 import { formatRupiah } from "~/utils/format";
+import { MAX_INT32, positiveIntSchema } from "~/utils/validation";
 
-export const maxJurnalAmount = 2147483647;
 const amountSchema = z
   .number("Nominal wajib diisi")
   .int("Nominal harus berupa bilangan bulat")
   .min(0, "Nominal tidak boleh negatif")
-  .max(maxJurnalAmount, "Nominal maksimal Rp2.147.483.647 per baris");
+  .max(MAX_INT32, "Nominal maksimal Rp2.147.483.647 per baris");
 
 export function getJurnalTotals(details: { debit?: number; kredit?: number }[]) {
   return details.reduce<{ debit: number; kredit: number }>(
@@ -30,7 +32,7 @@ export const jurnalSchema = z
     details: z
       .array(
         z.object({
-          akunId: z.number().optional().pipe(z.number("Pilih akun").int().positive("Pilih akun")),
+          akunId: positiveIntSchema("Pilih akun", { minMessage: "Pilih akun" }),
           debit: z.number().optional().pipe(amountSchema),
           kredit: z.number().optional().pipe(amountSchema),
         }),
@@ -57,21 +59,12 @@ export const jurnalSchema = z
 export type JurnalSchema = z.output<typeof jurnalSchema>;
 
 export const jurnalTemplateSchema = z.object({
-  masterInputTransaksiId: z
-    .number()
-    .optional()
-    .pipe(z.number("Pilih transaksi").int().positive("Pilih transaksi")),
+  masterInputTransaksiId: positiveIntSchema("Pilih transaksi", { minMessage: "Pilih transaksi" }),
   tanggalTransaksi: tanggalTransaksiSchema,
-  nominal: z
-    .number()
-    .optional()
-    .pipe(
-      z
-        .number("Nominal wajib diisi")
-        .int("Nominal harus berupa bilangan bulat")
-        .min(1, "Nominal harus lebih dari nol")
-        .max(maxJurnalAmount, "Nominal maksimal Rp2.147.483.647"),
-    ),
+  nominal: positiveIntSchema("Nominal wajib diisi", {
+    minMessage: "Nominal harus lebih dari nol",
+    maxMessage: "Nominal maksimal Rp2.147.483.647",
+  }),
   keterangan: z.string().trim(),
 });
 
@@ -105,17 +98,7 @@ export interface JurnalResponse {
   data: Jurnal[];
 }
 
-export interface JurnalAkun {
-  id: number;
-  kodeAkun: string;
-  namaAkun: string;
-  isActive: boolean;
-}
-
-export interface JurnalAkunResponse {
-  total: number;
-  data: JurnalAkun[];
-}
+export type JurnalAkun = Pick<Akun, "id" | "kodeAkun" | "namaAkun" | "isActive">;
 
 export interface JurnalFormRow {
   key: number;
@@ -124,23 +107,18 @@ export interface JurnalFormRow {
   kredit?: number;
 }
 
-function getTodayDate() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-}
-
 export function initJurnalTemplateFormdata(): z.input<typeof jurnalTemplateSchema> {
   return {
     masterInputTransaksiId: undefined,
-    tanggalTransaksi: getTodayDate(),
-    nominal: 0,
+    tanggalTransaksi: getJakartaDate(),
+    nominal: undefined,
     keterangan: "",
   };
 }
 
 export function initJurnalFormdata() {
   return {
-    tanggalTransaksi: getTodayDate(),
+    tanggalTransaksi: getJakartaDate(),
     keterangan: "",
     details: [
       { key: 0, akunId: undefined, debit: 0, kredit: 0 },
@@ -165,18 +143,12 @@ export function getJurnalSummaries(journals: Jurnal[]): JurnalSummary[] {
   });
 }
 
-export function formatJurnalDate(value: string) {
-  return new Intl.DateTimeFormat("id-ID", { dateStyle: "medium" }).format(
-    new Date(`${value}T00:00:00`),
-  );
-}
-
 export const jurnalColumns: TableColumn<JurnalSummary>[] = [
   { accessorKey: "kodeTransaksi", header: "Kode Transaksi" },
   {
     accessorKey: "tanggalTransaksi",
     header: "Tanggal",
-    cell: ({ row }) => formatJurnalDate(row.original.tanggalTransaksi),
+    cell: ({ row }) => formatDate(row.original.tanggalTransaksi),
   },
   {
     accessorKey: "keterangan",

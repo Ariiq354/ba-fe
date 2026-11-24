@@ -3,12 +3,13 @@ import type { FormSubmitEvent } from "@nuxt/ui";
 import type { PengajuanAngsuran } from "../model";
 import type { PembiayaanOptionsResponse } from "~/features/pembiayaan/model";
 import type { AnggotaOptionsResponse } from "~/features/simpanan/model";
-import { getApiUrl, useApi } from "~/composables/fetch";
+import { apiFetch, useApi } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
 import { getPembiayaanOptionsKey } from "~/features/pembiayaan/data";
 import { getAnggotaOptions, paymentMethodOptions } from "~/features/simpanan/model";
 import { authClient, can } from "~/utils/auth";
-import { getAngsuranSchema, maxAngsuranAmount } from "../model";
+import { MAX_INT32 } from "~/utils/validation";
+import { getAngsuranSchema } from "../model";
 import PemilihPembiayaan from "./PemilihPembiayaan.vue";
 import RingkasanAngsuran from "./RingkasanAngsuran.vue";
 
@@ -91,9 +92,7 @@ watch(
   },
   { flush: "sync" },
 );
-const maxAmount = computed(() =>
-  Math.min(selectedPembiayaan.value?.sisaTagihan ?? 0, maxAngsuranAmount),
-);
+const maxAmount = computed(() => Math.min(selectedPembiayaan.value?.sisaTagihan ?? 0, MAX_INT32));
 const schema = computed(() => getAngsuranSchema(selectedPembiayaan.value?.sisaTagihan ?? 0));
 const ready = computed(
   () =>
@@ -114,10 +113,8 @@ async function onSubmit(event: FormSubmitEvent<PengajuanAngsuran>) {
   const userId = state.userId;
   isLoading.value = true;
   try {
-    await $fetch("/api/v1/angsuran", {
-      baseURL: getApiUrl(),
+    await apiFetch("/api/v1/angsuran", {
       method: "POST",
-      credentials: "include",
       retry: 0,
       body: event.data,
     });

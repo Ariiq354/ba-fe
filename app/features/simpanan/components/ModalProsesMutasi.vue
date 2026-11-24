@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import type { FormSubmitEvent } from "@nuxt/ui";
-import type { MutasiSimpanan, RejectMutasiSchema } from "../model";
-import { getApiUrl } from "~/composables/fetch";
+import type { MutasiSimpanan } from "../model";
+import ModalProsesPengajuan from "~/components/modal/ModalProsesPengajuan.vue";
+import { apiFetch } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
 import { formatRupiah } from "~/utils/format";
-import { rejectMutasiSchema } from "../model";
 
 const props = defineProps<{
   mutasi: MutasiSimpanan;
@@ -13,7 +12,6 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ close: [] }>();
 const isLoading = ref(false);
-const state = reactive({ alasanPenolakan: "" });
 const labels = {
   approve: {
     title: "Setujui Pengajuan",
@@ -44,14 +42,12 @@ async function onConfirm(alasanPenolakan?: string) {
   if (props.action === "reject" && !alasanPenolakan?.trim()) return;
   isLoading.value = true;
   try {
-    await $fetch(
+    await apiFetch(
       props.action === "cancel"
         ? "/api/v1/simpanan/mutasi"
         : `/api/v1/simpanan/mutasi/${props.mutasi.id}/${props.action}`,
       {
-        baseURL: getApiUrl(),
         method: props.action === "cancel" ? "DELETE" : "PATCH",
-        credentials: "include",
         body:
           props.action === "cancel"
             ? { ids: [props.mutasi.id] }
@@ -72,77 +68,43 @@ async function onConfirm(alasanPenolakan?: string) {
   emit("close");
   await props.refresh();
 }
-
-function onReject(event: FormSubmitEvent<RejectMutasiSchema>) {
-  return onConfirm(event.data.alasanPenolakan);
-}
 </script>
 
 <template>
-  <UModal
+  <ModalProsesPengajuan
     :title="labels[action].title"
     :description="mutasi.kodeTransaksi"
-    :dismissible="!isLoading"
-    :close="isLoading ? false : { onClick: () => emit('close') }"
+    :confirm-label="labels[action].button"
+    :confirm-color="labels[action].color"
+    form-id="form-reject-simpanan"
+    :is-reject="action === 'reject'"
+    :loading="isLoading"
+    :can-process="canProcess"
+    reject-placeholder="Tuliskan alasan penolakan"
+    @close="emit('close')"
+    @confirm="onConfirm"
   >
-    <template #body>
-      <div class="space-y-4">
-        <dl class="space-y-4">
-          <div>
-            <dt class="text-sm text-muted">Anggota</dt>
-            <dd class="font-medium">
-              {{ mutasi.memberName }}
-            </dd>
-          </div>
-          <div>
-            <dt class="text-sm text-muted">Transaksi</dt>
-            <dd class="capitalize">{{ mutasi.jenisTransaksi }} {{ mutasi.jenisSimpanan }}</dd>
-          </div>
-          <div>
-            <dt class="text-sm text-muted">Nominal</dt>
-            <dd class="font-semibold">
-              {{ formatRupiah(mutasi.nilaiTransaksi) }}
-            </dd>
-          </div>
-          <div>
-            <dt class="text-sm text-muted">Diinput Oleh</dt>
-            <dd>{{ mutasi.creatorName }}</dd>
-          </div>
-        </dl>
-        <UForm
-          v-if="action === 'reject'"
-          id="form-reject-simpanan"
-          :schema="rejectMutasiSchema"
-          :state="state"
-          :disabled="isLoading"
-          @submit="onReject"
-        >
-          <UFormField label="Alasan Penolakan" name="alasanPenolakan" required>
-            <UTextarea
-              v-model="state.alasanPenolakan"
-              placeholder="Tuliskan alasan penolakan"
-              class="w-full"
-            />
-          </UFormField>
-        </UForm>
+    <dl class="space-y-4">
+      <div>
+        <dt class="text-sm text-muted">Anggota</dt>
+        <dd class="font-medium">
+          {{ mutasi.memberName }}
+        </dd>
       </div>
-    </template>
-    <template #footer>
-      <div class="flex w-full justify-end gap-2">
-        <UButton color="neutral" variant="ghost" :disabled="isLoading" @click="emit('close')">
-          Kembali
-        </UButton>
-        <UButton
-          :type="action === 'reject' ? 'submit' : 'button'"
-          :form="action === 'reject' ? 'form-reject-simpanan' : undefined"
-          :color="labels[action].color"
-          :loading="isLoading"
-          :disabled="!canProcess"
-          @click="action !== 'reject' && onConfirm()"
-        >
-          {{ labels[action].button }}
-        </UButton>
+      <div>
+        <dt class="text-sm text-muted">Transaksi</dt>
+        <dd class="capitalize">{{ mutasi.jenisTransaksi }} {{ mutasi.jenisSimpanan }}</dd>
       </div>
-    </template>
-  </UModal>
+      <div>
+        <dt class="text-sm text-muted">Nominal</dt>
+        <dd class="font-semibold">
+          {{ formatRupiah(mutasi.nilaiTransaksi) }}
+        </dd>
+      </div>
+      <div>
+        <dt class="text-sm text-muted">Diinput Oleh</dt>
+        <dd>{{ mutasi.creatorName }}</dd>
+      </div>
+    </dl>
+  </ModalProsesPengajuan>
 </template>

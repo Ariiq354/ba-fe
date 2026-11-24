@@ -60,9 +60,19 @@ function getSelectedRole(pengguna: Pengguna) {
   return result.success ? result.data : undefined;
 }
 
+function isCurrentUser(pengguna: Pengguna) {
+  return String(session.value.data?.user.id) === String(pengguna.id);
+}
+
 async function setPenggunaRole(pengguna: Pengguna, value: unknown) {
   const result = rolePenggunaSchema.safeParse(value);
-  if (!result.success || pendingRoles.value[pengguna.id] || status.value === "pending") return;
+  if (
+    !result.success ||
+    isCurrentUser(pengguna) ||
+    pendingRoles.value[pengguna.id] ||
+    status.value === "pending"
+  )
+    return;
   const role = result.data;
   if (role === (pengguna.role ?? "user") || !canChangePenggunaRole(pengguna, role)) return;
 
@@ -187,7 +197,8 @@ async function setPenggunaRole(pengguna: Pengguna, value: unknown) {
               :disabled="
                 status === 'pending' ||
                 !!pendingRoles[row.original.id] ||
-                row.original.banned === true
+                row.original.banned === true ||
+                isCurrentUser(row.original)
               "
               :aria-label="`Role ${row.original.name}`"
               size="sm"

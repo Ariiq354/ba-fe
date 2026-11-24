@@ -202,13 +202,13 @@ watch([() => data, page], () => {
     >
       <template #actions-cell="slotData">
         <slot name="actions-cell" v-bind="slotData">
-          <div class="text-center">
+          <div v-if="getActions(slotData.row.original).length" class="text-center">
             <UDropdownMenu :items="getActions(slotData.row.original)" :ui="{ content: 'w-48' }">
               <UButton
                 icon="i-tabler-dots-vertical"
                 color="neutral"
                 variant="ghost"
-                aria-label="Actions dropdown"
+                aria-label="Menu aksi"
               />
             </UDropdownMenu>
           </div>

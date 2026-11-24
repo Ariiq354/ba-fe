@@ -11,10 +11,17 @@ import { initRegisterFormdata, registerSchema } from "./model";
 const state = reactive({ ...initRegisterFormdata });
 
 const isLoading = ref(false);
+let uploadedAvatar: { file: File; key: string } | undefined;
+
 async function onSubmit(event: FormSubmitEvent<RegisterSchema>) {
+  if (isLoading.value) return;
   isLoading.value = true;
   try {
-    const image = await useUploadFile(event.data.image, "avatar");
+    const image =
+      uploadedAvatar?.file === event.data.image
+        ? uploadedAvatar.key
+        : await useUploadFile(event.data.image, "avatar");
+    uploadedAvatar = { file: event.data.image, key: image };
 
     const { error } = await authClient.signUp.email({
       name: event.data.name,

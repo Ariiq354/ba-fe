@@ -6,7 +6,7 @@ import { extractErrorMessage, useToastError } from "~/composables/toast";
 import ModalChangePassword from "~/features/auth/components/ModalChangePassword.vue";
 import ModalImpersonate from "~/features/auth/components/ModalImpersonate.vue";
 import ModalChangeProfile from "~/features/pengguna/components/ModalChangeProfile.vue";
-import { authClient } from "~/utils/auth";
+import { authClient, clearSessionCache, hasRole } from "~/utils/auth";
 import DashboardNavigationMenu from "./DashboardNavigationMenu.vue";
 
 const session = authClient.useSession();
@@ -36,6 +36,7 @@ async function signOut() {
     if (error) {
       throw new Error(error.message || "Terjadi kesalahan saat keluar, silakan coba lagi.");
     }
+    clearSessionCache();
     clearNuxtData();
     await navigateTo("/", { replace: true });
   } catch (error) {
@@ -81,7 +82,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
             onSelect: stopImpersonating,
           },
         ]
-      : session.value.data?.user.role === "admin"
+      : hasRole(session.value.data?.user.role, "admin")
         ? [
             {
               label: "Masuk sebagai pengguna",

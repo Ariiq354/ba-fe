@@ -29,34 +29,40 @@ const state = ref<Partial<Schema>>({
 
 const isLoading = ref(false);
 async function onSubmit(event: FormSubmitEvent<Schema>) {
+  if (isLoading.value) return;
   isLoading.value = true;
-  await authClient.changePassword(
-    {
+  try {
+    const { error } = await authClient.changePassword({
       currentPassword: event.data.oldPassword,
       newPassword: event.data.newPassword,
-    },
-    {
-      onError(err) {
-        if (err.error.code === "INVALID_PASSWORD") {
-          useToastError("Gagal", "Password lama yang Anda masukkan salah.");
-        } else {
-          useToastError("Gagal", "Password gagal diubah. Silakan coba lagi.");
-        }
-      },
-      onResponse() {
-        isLoading.value = false;
-      },
-      onSuccess() {
-        useToastSuccess("Berhasil", "Password Anda berhasil diubah");
-        emit("close");
-      },
-    },
-  );
+    });
+
+    if (error) {
+      if (error.code === "INVALID_PASSWORD") {
+        useToastError("Gagal", "Password lama yang Anda masukkan salah.");
+      } else {
+        useToastError("Gagal", "Password gagal diubah. Silakan coba lagi.");
+      }
+      return;
+    }
+
+    useToastSuccess("Berhasil", "Password Anda berhasil diubah");
+    emit("close");
+  } catch {
+    useToastError("Gagal", "Password gagal diubah. Silakan coba lagi.");
+  } finally {
+    isLoading.value = false;
+  }
 }
 </script>
 
 <template>
-  <UModal title="Ubah Password" description="Masukkan password lama dan password baru Anda.">
+  <UModal
+    title="Ubah Password"
+    description="Masukkan password lama dan password baru Anda."
+    :dismissible="!isLoading"
+    :close="isLoading ? false : { onClick: () => emit('close') }"
+  >
     <template #body>
       <UForm
         id="form-password"
@@ -81,7 +87,13 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
       </UForm>
     </template>
     <template #footer>
-      <UButton icon="i-tabler-x" variant="ghost" :disabled="isLoading" @click="emit('close')">
+      <UButton
+        color="neutral"
+        icon="i-tabler-x"
+        variant="ghost"
+        :disabled="isLoading"
+        @click="emit('close')"
+      >
         Batal
       </UButton>
       <UButton type="submit" form="form-password" icon="i-tabler-check" :loading="isLoading">

@@ -2,12 +2,12 @@
 import type { FormSubmitEvent } from "@nuxt/ui";
 import type { TambahAngsuranEksternal } from "../model";
 import type { PembiayaanEksternalOptionsResponse } from "~/features/pembiayaan-eksternal/model";
-import { getApiUrl, useApi } from "~/composables/fetch";
+import { apiFetch, useApi } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
 import { PEMBIAYAAN_EKSTERNAL_OPTIONS_KEY } from "~/features/pembiayaan-eksternal/data";
-import { maxExternalAmount } from "~/features/pembiayaan-eksternal/model";
 import { getJakartaDate } from "~/utils/date";
 import { formatRupiah } from "~/utils/format";
+import { MAX_INT32 } from "~/utils/validation";
 import { getAngsuranEksternalSchema } from "../model";
 
 const props = defineProps<{ refresh: () => Promise<void> }>();
@@ -40,7 +40,7 @@ const selectedPembiayaan = computed(() =>
 const schema = computed(() => getAngsuranEksternalSchema(selectedPembiayaan.value));
 const ready = computed(() => status.value === "success" && !!selectedPembiayaan.value);
 const maxPayment = computed(() =>
-  Math.min(selectedPembiayaan.value?.sisaPembiayaan ?? 0, maxExternalAmount),
+  Math.min(selectedPembiayaan.value?.sisaPembiayaan ?? 0, MAX_INT32),
 );
 watch(
   () => state.pembiayaanEksternalId,
@@ -62,9 +62,7 @@ async function onSubmit(event: FormSubmitEvent<TambahAngsuranEksternal>) {
   if (isLoading.value || !ready.value || !schema.value.safeParse(event.data).success) return;
   isLoading.value = true;
   try {
-    await $fetch("/api/v1/angsuran-eksternal", {
-      baseURL: getApiUrl(),
-      credentials: "include",
+    await apiFetch("/api/v1/angsuran-eksternal", {
       method: "POST",
       retry: 0,
       body: event.data,

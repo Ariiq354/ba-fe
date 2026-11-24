@@ -1,16 +1,10 @@
 import type { TableColumn } from "@nuxt/ui";
 import { z } from "zod";
+import { formatDate } from "~/utils/date";
 import { formatRupiah } from "~/utils/format";
+import { positiveIntSchema } from "~/utils/validation";
 
-export const maxSimpananAmount = 2147483647;
-function positiveIntegerSchema(message: string) {
-  return z
-    .number(message)
-    .int("Harus berupa bilangan bulat")
-    .min(1, "Nilai minimal 1")
-    .max(maxSimpananAmount, "Nilai maksimal 2.147.483.647");
-}
-const positiveInteger = positiveIntegerSchema("Pilih anggota");
+const positiveInteger = positiveIntSchema("Pilih anggota");
 export const paymentMethods = ["Transfer", "Tunai"] as const;
 export const sharePaymentMethods = [...paymentMethods, "Tabungan"] as const;
 export const paymentMethodOptions = [
@@ -22,7 +16,7 @@ export const sharePaymentMethodOptions = [
   { label: "Tabungan", value: "Tabungan" as const },
 ];
 const paymentMethodSchema = z.enum(paymentMethods, "Pilih metode pembayaran");
-const amountSchema = z.number().optional().pipe(positiveIntegerSchema("Nominal wajib diisi"));
+const amountSchema = positiveIntSchema("Nominal wajib diisi");
 const commonFields = {
   userId: positiveInteger,
   keterangan: z.string().trim(),
@@ -43,14 +37,10 @@ export const setoranSahamSchema = z.object({
   metodePembayaran: z.enum(sharePaymentMethods, "Pilih metode pembayaran"),
   jumlahSaham: amountSchema,
 });
-export const rejectMutasiSchema = z.object({
-  alasanPenolakan: z.string().trim().min(1, "Alasan penolakan wajib diisi"),
-});
 
 export type SetoranTabungan = z.output<typeof setoranTabunganSchema>;
 export type PembelianSaham = z.output<typeof setoranSahamSchema>;
 export type PenarikanTabungan = z.output<typeof penarikanSchema>;
-export type RejectMutasiSchema = z.output<typeof rejectMutasiSchema>;
 export type JenisPengajuan = "tabungan" | "saham" | "penarikan";
 export type StatusMutasi = "pending" | "approved" | "rejected";
 export type MutasiScope = "member" | "members";
@@ -160,24 +150,12 @@ export function canCancelMutasi(
   );
 }
 
-const dateFormatter = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium" });
-const timestampFormatter = new Intl.DateTimeFormat("id-ID", {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
-export function formatSimpananDate(value: string) {
-  return dateFormatter.format(new Date(`${value}T00:00:00`));
-}
-export function formatSimpananTimestamp(value: string) {
-  return timestampFormatter.format(new Date(value));
-}
-
 export const mutasiColumns: TableColumn<MutasiSimpanan>[] = [
   { accessorKey: "kodeTransaksi", header: "Kode Transaksi" },
   {
     accessorKey: "tanggalTransaksi",
     header: "Tanggal",
-    cell: ({ row }) => formatSimpananDate(row.original.tanggalTransaksi),
+    cell: ({ row }) => formatDate(row.original.tanggalTransaksi),
   },
   { accessorKey: "memberName", header: "Anggota" },
   {

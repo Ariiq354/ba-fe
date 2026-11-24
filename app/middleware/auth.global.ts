@@ -1,9 +1,10 @@
-import { authClient, can } from "~/utils/auth";
+import { can, getSessionCached, hasRole } from "~/utils/auth";
 
 const routeResources = {
   "master-akun": "masterAkun",
   "master-margin": "masterMargin",
   "master-saham": "masterSaham",
+  jurnal: "jurnal",
   users: "pengguna",
   simpanan: "simpananSaya",
   "daftar-simpanan": "approvalSimpanan",
@@ -15,13 +16,22 @@ const routeResources = {
   "daftar-angsuran": "approvalAngsuran",
 } as const;
 
-export default defineNuxtRouteMiddleware(async (to) => {
-  const { data: session } = await authClient.getSession();
+const adminPaths = [
+  "/dashboard/pembiayaan-eksternal",
+  "/dashboard/angsuran-eksternal",
+  "/dashboard/neraca",
+  "/dashboard/laba-rugi",
+  "/dashboard/monitoring",
+];
 
-  if (to.path === "/") {
+export default defineNuxtRouteMiddleware(async (to) => {
+  const session = await getSessionCached();
+
+  if (to.path === "/" || to.path === "/register") {
     if (session) {
       return navigateTo({ path: "/dashboard" });
     }
+    return;
   }
 
   if (to.path.startsWith("/dashboard")) {
@@ -29,16 +39,8 @@ export default defineNuxtRouteMiddleware(async (to) => {
       return navigateTo({ path: "/" });
     }
 
-    const adminPaths = [
-      "/dashboard/pembiayaan-eksternal",
-      "/dashboard/angsuran-eksternal",
-      "/dashboard/jurnal",
-      "/dashboard/neraca",
-      "/dashboard/laba-rugi",
-      "/dashboard/monitoring",
-    ];
     if (
-      session.user.role !== "admin" &&
+      !hasRole(session.user.role, "admin") &&
       adminPaths.some((path) => to.path === path || to.path.startsWith(`${path}/`))
     ) {
       return navigateTo({ path: "/dashboard" });

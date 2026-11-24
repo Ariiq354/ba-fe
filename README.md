@@ -18,7 +18,7 @@ Development server tersedia di `http://localhost:3000`.
 
 ## Tooling dan pemeriksaan kode
 
-Proyek memakai Vite+ 1.3.0 dengan Oxlint dan Oxfmt default, dikonfigurasi di
+Proyek memakai Vite+ dengan Oxlint dan Oxfmt default, dikonfigurasi di
 `vite.config.ts`. Dependency Vite Nuxt diarahkan ke Vite+ core melalui override;
 development dan build tetap memakai perintah Nuxt dan `nuxt.config.ts`.
 

@@ -4,12 +4,14 @@ defineProps<{
   loading?: boolean;
   placeholder?: string;
 }>();
+const inputId = useId();
 const show = ref(false);
 const password = defineModel<string>();
 </script>
 
 <template>
   <UInput
+    :id="inputId"
     v-model="password"
     :placeholder
     :type="show ? 'text' : 'password'"
@@ -24,9 +26,9 @@ const password = defineModel<string>();
         variant="link"
         size="sm"
         :icon="show ? 'i-tabler-eye-off' : 'i-tabler-eye'"
-        :aria-label="show ? 'Hide password' : 'Show password'"
+        :aria-label="show ? 'Sembunyikan password' : 'Tampilkan password'"
         :aria-pressed="show"
-        aria-controls="password"
+        :aria-controls="inputId"
         @click="
           () => {
             show = !show;

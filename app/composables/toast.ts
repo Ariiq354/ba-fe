@@ -24,11 +24,7 @@ export function useToastError(title: string, description: string) {
 }
 
 export function extractErrorMessage(error: unknown, fallback = "Terjadi kesalahan."): string {
-  if (
-    error instanceof FetchError &&
-    error.data &&
-    typeof error.data === "object"
-  ) {
+  if (error instanceof FetchError && error.data && typeof error.data === "object") {
     if (typeof error.data.detail === "string" && error.data.detail.trim()) {
       return error.data.detail;
     }

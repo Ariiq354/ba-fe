@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import type { FormSubmitEvent } from "@nuxt/ui";
-import type { Angsuran, AngsuranAction, RejectAngsuran } from "../model";
-import { getApiUrl } from "~/composables/fetch";
+import type { Angsuran, AngsuranAction } from "../model";
+import ModalProsesPengajuan from "~/components/modal/ModalProsesPengajuan.vue";
+import { apiFetch } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
 import { formatRupiah } from "~/utils/format";
-import { rejectAngsuranSchema } from "../model";
 
 const props = defineProps<{
   angsuran: Angsuran;
@@ -14,7 +13,6 @@ const props = defineProps<{
 const emit = defineEmits<{ close: [] }>();
 const isLoading = ref(false);
 const stale = ref(false);
-const state = reactive({ alasanPenolakan: "" });
 const labels = {
   approve: {
     title: "Setujui Angsuran",
@@ -46,14 +44,12 @@ async function onConfirm(alasanPenolakan?: string) {
     return;
   isLoading.value = true;
   try {
-    await $fetch(
+    await apiFetch(
       props.action === "cancel"
         ? "/api/v1/angsuran"
         : `/api/v1/angsuran/${props.angsuran.id}/${props.action}`,
       {
-        baseURL: getApiUrl(),
         method: props.action === "cancel" ? "DELETE" : "PATCH",
-        credentials: "include",
         retry: 0,
         body:
           props.action === "cancel"
@@ -86,59 +82,28 @@ async function onConfirm(alasanPenolakan?: string) {
   emit("close");
   await props.refresh(props.angsuran.userId);
 }
-function onReject(event: FormSubmitEvent<RejectAngsuran>) {
-  return onConfirm(event.data.alasanPenolakan);
-}
 </script>
 
 <template>
-  <UModal
+  <ModalProsesPengajuan
     :title="labels[action].title"
     :description="angsuran.kodeTransaksi"
-    :dismissible="!isLoading"
-    :close="isLoading ? false : { onClick: () => emit('close') }"
+    :confirm-label="labels[action].button"
+    :confirm-color="labels[action].color"
+    form-id="form-reject-angsuran"
+    :is-reject="action === 'reject'"
+    :loading="isLoading"
+    :can-process="canProcess"
+    :stale="stale"
+    @close="emit('close')"
+    @confirm="onConfirm"
   >
-    <template #body>
-      <div class="space-y-4">
-        <div class="space-y-2">
-          <p class="font-medium">{{ angsuran.memberName }}</p>
-          <p class="text-sm text-muted">
-            {{ angsuran.kodePembiayaan }} · {{ angsuran.metodePembayaran }}
-          </p>
-          <p class="text-lg font-semibold">{{ formatRupiah(angsuran.jumlahPembayaran) }}</p>
-        </div>
-        <p v-if="stale" class="text-sm text-error">
-          Data telah berubah. Tutup dan periksa daftar terbaru.
-        </p>
-        <UForm
-          v-if="action === 'reject'"
-          id="form-reject-angsuran"
-          :schema="rejectAngsuranSchema"
-          :state="state"
-          :disabled="isLoading"
-          @submit="onReject"
-        >
-          <UFormField label="Alasan Penolakan" name="alasanPenolakan" required>
-            <UTextarea v-model="state.alasanPenolakan" class="w-full" />
-          </UFormField>
-        </UForm>
-      </div>
-    </template>
-    <template #footer>
-      <div class="flex w-full justify-end gap-2">
-        <UButton color="neutral" variant="ghost" :disabled="isLoading" @click="emit('close')"
-          >Kembali</UButton
-        >
-        <UButton
-          :type="action === 'reject' ? 'submit' : 'button'"
-          :form="action === 'reject' ? 'form-reject-angsuran' : undefined"
-          :color="labels[action].color"
-          :loading="isLoading"
-          :disabled="!canProcess"
-          @click="action !== 'reject' && onConfirm()"
-          >{{ labels[action].button }}</UButton
-        >
-      </div>
-    </template>
-  </UModal>
+    <div class="space-y-2">
+      <p class="font-medium">{{ angsuran.memberName }}</p>
+      <p class="text-sm text-muted">
+        {{ angsuran.kodePembiayaan }} · {{ angsuran.metodePembayaran }}
+      </p>
+      <p class="text-lg font-semibold">{{ formatRupiah(angsuran.jumlahPembayaran) }}</p>
+    </div>
+  </ModalProsesPengajuan>
 </template>

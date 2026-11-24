@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from "@nuxt/ui";
 import type { GenerateShu, ReferensiShu } from "../model";
-import { getApiUrl } from "~/composables/fetch";
+import { apiFetch } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
 import { formatRupiah } from "~/utils/format";
 import { generateShuSchema } from "../model";
@@ -17,10 +17,8 @@ async function onSubmit(event: FormSubmitEvent<GenerateShu>) {
   if (isLoading.value || !canGenerate.value) return;
   isLoading.value = true;
   try {
-    await $fetch("/api/v1/shu", {
-      baseURL: getApiUrl(),
+    await apiFetch("/api/v1/shu", {
       method: "POST",
-      credentials: "include",
       body: { tahun: props.referensi.tahun, totalShu: event.data.totalShu },
     });
   } catch (error) {
@@ -28,8 +26,14 @@ async function onSubmit(event: FormSubmitEvent<GenerateShu>) {
       "Gagal Generate SHU",
       extractErrorMessage(error, "SHU gagal dibuat. Silakan coba lagi."),
     );
-    emit("close");
-    await props.refresh();
+    const statusCode =
+      error && typeof error === "object" && "statusCode" in error ? Number(error.statusCode) : 0;
+    if (statusCode === 409) {
+      emit("close");
+      await Promise.allSettled([props.refresh()]);
+      return;
+    }
+    isLoading.value = false;
     return;
   }
   useToastSuccess("SHU Berhasil Dibuat", `Pembagian SHU ${props.referensi.tahun} telah disimpan.`);

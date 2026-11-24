@@ -1,11 +1,8 @@
 <script setup lang="ts">
 import type { Pembiayaan } from "../model";
 import AlasanPenolakan from "~/components/modal/AlasanPenolakan.vue";
-import {
-  formatSimpananDate,
-  formatSimpananTimestamp,
-  statusMutasiLabels,
-} from "~/features/simpanan/model";
+import { statusMutasiLabels } from "~/features/simpanan/model";
+import { formatDate, formatTimestamp } from "~/utils/date";
 import { formatRupiah } from "~/utils/format";
 import { statusTransferLabels } from "../model";
 
@@ -15,16 +12,16 @@ const details = computed(() => {
   const item = props.pembiayaan;
   return [
     { label: "Anggota", value: item.memberName },
-    { label: "Tanggal Pengajuan", value: formatSimpananDate(item.tanggalPengajuan) },
+    { label: "Tanggal Pengajuan", value: formatDate(item.tanggalPengajuan) },
     { label: "Dana Wakalah", value: statusTransferLabels[item.statusTransfer].label },
     { label: "Status Akad", value: statusMutasiLabels[item.statusApproved].label },
     {
       label: "Tanggal Transfer Wakalah",
-      value: item.tanggalTransfer ? formatSimpananDate(item.tanggalTransfer) : "—",
+      value: item.tanggalTransfer ? formatDate(item.tanggalTransfer) : "—",
     },
     {
       label: "Tanggal Akad Pembiayaan",
-      value: item.tanggalPembiayaan ? formatSimpananDate(item.tanggalPembiayaan) : "—",
+      value: item.tanggalPembiayaan ? formatDate(item.tanggalPembiayaan) : "—",
     },
     { label: "Jumlah Pokok", value: formatRupiah(item.jumlahPokok) },
     { label: "Jangka Waktu", value: `${item.jangkaWaktuBulan} bulan` },
@@ -38,14 +35,14 @@ const details = computed(() => {
     { label: "Metode Pencairan", value: item.metodePembayaran },
     { label: "Diajukan Oleh", value: item.creatorName },
     { label: "Diproses Oleh", value: item.approverName || "—" },
-    { label: "Waktu Pengajuan", value: formatSimpananTimestamp(item.createdAt) },
+    { label: "Waktu Pengajuan", value: formatTimestamp(item.createdAt) },
     {
       label: "Waktu Pencatatan Transfer",
-      value: item.transferredAt ? formatSimpananTimestamp(item.transferredAt) : "—",
+      value: item.transferredAt ? formatTimestamp(item.transferredAt) : "—",
     },
     {
       label: "Waktu Diproses",
-      value: item.approvedAt ? formatSimpananTimestamp(item.approvedAt) : "—",
+      value: item.approvedAt ? formatTimestamp(item.approvedAt) : "—",
     },
   ];
 });

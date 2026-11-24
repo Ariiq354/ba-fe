@@ -1,26 +1,15 @@
 import type { TableColumn } from "@nuxt/ui";
 import type { StatusMutasi } from "~/features/simpanan/model";
 import { z } from "zod";
-import { formatSimpananDate, paymentMethods } from "~/features/simpanan/model";
+import { paymentMethods } from "~/features/simpanan/model";
+import { formatDate } from "~/utils/date";
 import { formatRupiah } from "~/utils/format";
+import { positiveIntSchema } from "~/utils/validation";
 
-export const maxPembiayaanAmount = 2_147_483_647;
-function positiveInteger(message: string) {
-  return z
-    .number()
-    .optional()
-    .pipe(
-      z
-        .number(message)
-        .int("Harus berupa bilangan bulat")
-        .min(1, "Nilai minimal 1")
-        .max(maxPembiayaanAmount, "Nilai maksimal 2.147.483.647"),
-    );
-}
 export const pembiayaanSchema = z.object({
-  userId: positiveInteger("Pilih anggota"),
-  jumlahPokok: positiveInteger("Jumlah pokok wajib diisi"),
-  jangkaWaktuBulan: positiveInteger("Jangka waktu wajib diisi"),
+  userId: positiveIntSchema("Pilih anggota"),
+  jumlahPokok: positiveIntSchema("Jumlah pokok wajib diisi"),
+  jangkaWaktuBulan: positiveIntSchema("Jangka waktu wajib diisi"),
   tujuan: z.string().trim().min(1, "Tujuan pembiayaan wajib diisi"),
   metodePembayaran: z.enum(paymentMethods, "Pilih metode pencairan"),
   persenMarginTahun: z
@@ -35,11 +24,6 @@ export interface SimulasiMarginResponse {
   persenMarginTahun?: number;
   jumlahMargin?: number;
 }
-
-export const rejectPembiayaanSchema = z.object({
-  alasanPenolakan: z.string().trim().min(1, "Alasan penolakan wajib diisi"),
-});
-export type RejectPembiayaan = z.output<typeof rejectPembiayaanSchema>;
 
 export type StatusTransfer = "belum_transfer" | "sudah_transfer";
 export type PembiayaanAction = "transfer" | "approve" | "reject" | "cancel";
@@ -117,7 +101,7 @@ export const pembiayaanColumns: TableColumn<Pembiayaan>[] = [
   {
     accessorKey: "tanggalPengajuan",
     header: "Tanggal Pengajuan",
-    cell: ({ row }) => formatSimpananDate(row.original.tanggalPengajuan),
+    cell: ({ row }) => formatDate(row.original.tanggalPengajuan),
   },
   { accessorKey: "memberName", header: "Anggota" },
   {

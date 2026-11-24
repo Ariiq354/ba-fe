@@ -1,19 +1,32 @@
 <script setup lang="ts">
 import { useDebounceFn } from "#imports";
 
-const searchModel = defineModel<string>();
+const searchModel = defineModel<string>({ default: "" });
+const inputValue = ref(searchModel.value);
 
-const searchDebounced = useDebounceFn((v) => {
-  searchModel.value = v;
+const updateDebounced = useDebounceFn((value: string) => {
+  searchModel.value = value;
 }, 500);
+
+watch(searchModel, (value) => {
+  if (value !== inputValue.value) {
+    updateDebounced.cancel();
+    inputValue.value = value;
+  }
+});
+
+function onUpdate(value: string) {
+  inputValue.value = value;
+  void updateDebounced(value);
+}
 </script>
 
 <template>
   <UInput
-    :model-value="searchModel"
+    :model-value="inputValue"
     class="flex-5"
     leading-icon="i-tabler-search"
     placeholder="Cari..."
-    @update:model-value="searchDebounced"
+    @update:model-value="onUpdate"
   />
 </template>

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from "@nuxt/ui";
-import type { JurnalAkun, JurnalAkunResponse, JurnalSchema } from "../model";
-import { getApiUrl } from "~/composables/fetch";
+import type { JurnalAkun, JurnalSchema } from "../model";
+import { apiFetch, fetchAllPages } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
 import { formatRupiah } from "~/utils/format";
-import { getJurnalTotals, initJurnalFormdata, jurnalSchema, maxJurnalAmount } from "../model";
+import { MAX_INT32 } from "~/utils/validation";
+import { getJurnalTotals, initJurnalFormdata, jurnalSchema } from "../model";
 
 const props = defineProps<{ refresh: () => Promise<void> }>();
 const emit = defineEmits<{ close: [] }>();
@@ -18,21 +19,10 @@ const {
   error: akunError,
   refresh: refreshAkun,
 } = useAsyncData("jurnal-akun-options", async () => {
-  const accounts: JurnalAkun[] = [];
-  const limit = 100;
-  let page = 1;
-  let total = 0;
-  do {
-    const response = await $fetch<JurnalAkunResponse>("/api/v1/master-akun", {
-      baseURL: getApiUrl(),
-      credentials: "include",
-      query: { page, limit, search: "", kategori: "all" },
-    });
-    accounts.push(...response.data);
-    total = response.total;
-    page++;
-    if (!response.data.length) break;
-  } while (accounts.length < total);
+  const accounts = await fetchAllPages<JurnalAkun>("/api/v1/master-akun", {
+    search: "",
+    kategori: "all",
+  });
   return accounts
     .filter((account) => account.isActive)
     .map((account) => ({
@@ -55,10 +45,8 @@ async function onSubmit(event: FormSubmitEvent<JurnalSchema>) {
   if (isLoading.value || !accountsReady.value) return;
   isLoading.value = true;
   try {
-    await $fetch("/api/v1/jurnal", {
-      baseURL: getApiUrl(),
+    await apiFetch("/api/v1/jurnal", {
       method: "POST",
-      credentials: "include",
       body: event.data,
     });
   } catch (error) {
@@ -160,7 +148,7 @@ async function onSubmit(event: FormSubmitEvent<JurnalSchema>) {
                 <UInputNumber
                   v-model="detail.debit"
                   :min="0"
-                  :max="maxJurnalAmount"
+                  :max="MAX_INT32"
                   :step="1"
                   :increment="false"
                   :decrement="false"
@@ -180,7 +168,7 @@ async function onSubmit(event: FormSubmitEvent<JurnalSchema>) {
                 <UInputNumber
                   v-model="detail.kredit"
                   :min="0"
-                  :max="maxJurnalAmount"
+                  :max="MAX_INT32"
                   :step="1"
                   :increment="false"
                   :decrement="false"

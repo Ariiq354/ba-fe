@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from "@nuxt/ui";
 import type { PenarikanTabungan, SaldoSimpanan } from "../model";
-import { getApiUrl, useApi } from "~/composables/fetch";
+import { apiFetch, useApi } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
 import { formatRupiah } from "~/utils/format";
+import { MAX_INT32 } from "~/utils/validation";
 import { getSaldoSimpananKey } from "../data";
-import { maxSimpananAmount, paymentMethodOptions, penarikanSchema } from "../model";
+import { paymentMethodOptions, penarikanSchema } from "../model";
 
 const props = defineProps<{
   userId: number;
@@ -41,9 +42,7 @@ const schema = computed(() => {
   );
 });
 const maxAmount = computed(() =>
-  balance.value
-    ? Math.max(1, Math.min(balance.value.saldoEfektif, maxSimpananAmount))
-    : maxSimpananAmount,
+  balance.value ? Math.max(1, Math.min(balance.value.saldoEfektif, MAX_INT32)) : MAX_INT32,
 );
 const insufficientBalance = computed(
   () => balanceStatus.value === "success" && !!balance.value && balance.value.saldoEfektif <= 0,
@@ -60,10 +59,8 @@ async function onSubmit(event: FormSubmitEvent<PenarikanTabungan>) {
   if (isLoading.value || !ready.value) return;
   isLoading.value = true;
   try {
-    await $fetch("/api/v1/simpanan/mutasi/penarikan", {
-      baseURL: getApiUrl(),
+    await apiFetch("/api/v1/simpanan/mutasi/penarikan", {
       method: "POST",
-      credentials: "include",
       body: event.data,
     });
   } catch (error) {
@@ -101,7 +98,7 @@ async function onSubmit(event: FormSubmitEvent<PenarikanTabungan>) {
             v-model="state.nilaiTransaksi"
             :min="1"
             :max="maxAmount"
-            :disabled="isLoading || balance?.saldoEfektif === 0"
+            :disabled="isLoading || (balance?.saldoEfektif ?? 0) <= 0"
             :step="1"
             :increment="false"
             :decrement="false"

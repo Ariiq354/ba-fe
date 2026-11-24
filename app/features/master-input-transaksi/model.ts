@@ -1,10 +1,9 @@
 import type { TableColumn } from "@nuxt/ui";
+import type { Akun } from "~/features/akun/model";
 import { z } from "zod";
+import { positiveIntSchema } from "~/utils/validation";
 
-const akunIdSchema = z
-  .number()
-  .optional()
-  .pipe(z.number("Pilih akun").int().positive("Pilih akun"));
+const akunIdSchema = positiveIntSchema("Pilih akun", { minMessage: "Pilih akun" });
 
 export const masterInputTransaksiSchema = z.object({
   nama: z.string("Nama wajib diisi").trim().min(1, "Nama wajib diisi"),
@@ -28,17 +27,7 @@ export interface MasterInputTransaksiResponse {
   data: MasterInputTransaksi[];
 }
 
-export interface MasterInputAkun {
-  id: number;
-  kodeAkun: string;
-  namaAkun: string;
-  isActive: boolean;
-}
-
-export interface MasterInputAkunResponse {
-  total: number;
-  data: MasterInputAkun[];
-}
+export type MasterInputAkun = Pick<Akun, "id" | "kodeAkun" | "namaAkun" | "isActive">;
 
 export function initMasterInputTransaksiFormdata(template?: MasterInputTransaksi) {
   return {

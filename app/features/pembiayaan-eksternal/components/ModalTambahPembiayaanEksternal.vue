@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from "@nuxt/ui";
 import type { TambahPembiayaanEksternal } from "../model";
-import { getApiUrl } from "~/composables/fetch";
+import { apiFetch } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
 import { getJakartaDate } from "~/utils/date";
-import { maxExternalAmount, pembiayaanEksternalSchema } from "../model";
+import { MAX_INT32 } from "~/utils/validation";
+import { pembiayaanEksternalSchema } from "../model";
 
 const props = defineProps<{ refresh: () => Promise<void> }>();
 const emit = defineEmits<{ close: [] }>();
@@ -22,9 +23,7 @@ async function onSubmit(event: FormSubmitEvent<TambahPembiayaanEksternal>) {
   if (isLoading.value) return;
   isLoading.value = true;
   try {
-    await $fetch("/api/v1/pembiayaan-eksternal", {
-      baseURL: getApiUrl(),
-      credentials: "include",
+    await apiFetch("/api/v1/pembiayaan-eksternal", {
       method: "POST",
       retry: 0,
       body: event.data,
@@ -74,7 +73,7 @@ async function onSubmit(event: FormSubmitEvent<TambahPembiayaanEksternal>) {
             <UInputNumber
               v-model="state.jumlahPokok"
               :min="1"
-              :max="maxExternalAmount"
+              :max="MAX_INT32"
               :step="1"
               :increment="false"
               :decrement="false"
@@ -89,7 +88,7 @@ async function onSubmit(event: FormSubmitEvent<TambahPembiayaanEksternal>) {
             <UInputNumber
               v-model="state.jumlahMargin"
               :min="0"
-              :max="maxExternalAmount"
+              :max="MAX_INT32"
               :step="1"
               :increment="false"
               :decrement="false"

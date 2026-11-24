@@ -7,7 +7,7 @@ import type {
   HargaSaham,
   SaldoSimpanan,
 } from "~/features/simpanan/model";
-import { getApiUrl, useApi } from "~/composables/fetch";
+import { apiFetch, useApi } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
 import { getSaldoSimpananKey } from "~/features/simpanan/data";
 import { getAnggotaOptions } from "~/features/simpanan/model";
@@ -150,10 +150,8 @@ async function onSubmit(event: FormSubmitEvent<PengajuanPemindahbukuan>) {
   if (isLoading.value || !ready.value) return;
   isLoading.value = true;
   try {
-    await $fetch("/api/v1/pemindahbukuan", {
-      baseURL: getApiUrl(),
+    await apiFetch("/api/v1/pemindahbukuan", {
       method: "POST",
-      credentials: "include",
       body: event.data,
     });
   } catch (error) {

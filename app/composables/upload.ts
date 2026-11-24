@@ -1,11 +1,9 @@
-import { getApiUrl } from "~/composables/fetch";
+import { apiFetch } from "~/composables/fetch";
 
 export async function useUploadFile(file: File, dir: string) {
   // 1. Dapatkan presigned upload URL & pending file ID dari server
-  const presigned = await $fetch<{ uploadUrl: string; key: string }>("/api/v1/files/presigned", {
-    baseURL: getApiUrl(),
+  const presigned = await apiFetch<{ uploadUrl: string; key: string }>("/api/v1/files/presigned", {
     method: "POST",
-    credentials: "include",
     body: {
       dir,
       filename: file.name,

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from "@nuxt/ui";
 import type { Margin, MarginSchema } from "../model";
-import { getApiUrl } from "~/composables/fetch";
+import { apiFetch } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
 import { initMarginFormdata, jaminanOptions, marginSchema } from "../model";
 
@@ -33,12 +33,10 @@ async function onSubmit(event: FormSubmitEvent<MarginSchema>) {
   isLoading.value = true;
 
   try {
-    await $fetch(
+    await apiFetch(
       props.margin ? `/api/v1/master-margin/${props.margin.id}` : "/api/v1/master-margin",
       {
-        baseURL: getApiUrl(),
         method: props.margin ? "PATCH" : "POST",
-        credentials: "include",
         body: event.data,
       },
     );

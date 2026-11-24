@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { BagianLaporan, LabaRugiResponse, RingkasanLaporan } from "./model";
 import { useApi } from "~/composables/fetch";
+import { getJakartaYear } from "~/utils/date";
 import TabelLaporanKeuangan from "./components/TabelLaporanKeuangan.vue";
 
-const tahun = ref(new Date().getFullYear());
+const tahun = ref(getJakartaYear());
 const { data, status, error, refresh } = useApi<LabaRugiResponse>("/api/v1/jurnal/laba-rugi", {
   query: { tahun },
 });

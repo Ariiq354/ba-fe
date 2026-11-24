@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { Pengguna, VerifikasiPenggunaResponse } from "../model";
-import { getApiUrl, getImageUrl } from "~/composables/fetch";
+import { apiFetch, getImageUrl } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
-import { formatPenggunaDate, formatPenggunaRole, getPenggunaStatus } from "../model";
+import { formatIsoDate } from "~/utils/date";
+import { formatPenggunaRole, getPenggunaStatus } from "../model";
 
 const props = defineProps<{
   pengguna: Pengguna;
@@ -19,12 +20,10 @@ async function onVerify() {
 
   let result: VerifikasiPenggunaResponse;
   try {
-    result = await $fetch<VerifikasiPenggunaResponse>(
+    result = await apiFetch<VerifikasiPenggunaResponse>(
       `/api/v1/pengguna/${props.pengguna.id}/verifikasi`,
       {
-        baseURL: getApiUrl(),
         method: "PATCH",
-        credentials: "include",
       },
     );
   } catch (error) {
@@ -136,7 +135,7 @@ async function onVerify() {
               <div class="space-y-1">
                 <dt class="text-muted">Tanggal Daftar</dt>
                 <dd class="font-medium text-highlighted">
-                  {{ formatPenggunaDate(pengguna.createdAt) }}
+                  {{ formatIsoDate(pengguna.createdAt) }}
                 </dd>
               </div>
             </dl>

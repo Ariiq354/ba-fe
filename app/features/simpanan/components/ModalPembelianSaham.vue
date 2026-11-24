@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from "@nuxt/ui";
 import type { HargaSaham, PembelianSaham, SaldoSimpanan } from "../model";
-import { getApiUrl, useApi } from "~/composables/fetch";
+import { apiFetch, useApi } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
 import { formatRupiah } from "~/utils/format";
+import { MAX_INT32 } from "~/utils/validation";
 import { getSaldoSimpananKey } from "../data";
-import { maxSimpananAmount, setoranSahamSchema, sharePaymentMethodOptions } from "../model";
+import { setoranSahamSchema, sharePaymentMethodOptions } from "../model";
 
 const props = defineProps<{
   userId: number;
@@ -46,8 +47,8 @@ const maxShares = computed(() => {
   if (!currentPrice || currentPrice.hargaJual <= 0 || currentPrice.hargaNominal <= 0) return 0;
 
   const transactionLimit = Math.min(
-    Math.floor(maxSimpananAmount / currentPrice.hargaJual),
-    Math.floor(maxSimpananAmount / currentPrice.hargaNominal),
+    Math.floor(MAX_INT32 / currentPrice.hargaJual),
+    Math.floor(MAX_INT32 / currentPrice.hargaNominal),
   );
   if (!usesTabungan.value) return transactionLimit;
 
@@ -61,8 +62,8 @@ const schema = computed(() => {
     .refine(
       (data) =>
         !!currentPrice &&
-        data.jumlahSaham * currentPrice.hargaJual <= maxSimpananAmount &&
-        data.jumlahSaham * currentPrice.hargaNominal <= maxSimpananAmount,
+        data.jumlahSaham * currentPrice.hargaJual <= MAX_INT32 &&
+        data.jumlahSaham * currentPrice.hargaNominal <= MAX_INT32,
       {
         path: ["jumlahSaham"],
         message: "Total transaksi saham melebihi batas yang diizinkan atau harga belum tersedia",
@@ -98,10 +99,8 @@ async function onSubmit(event: FormSubmitEvent<PembelianSaham>) {
   isLoading.value = true;
   const paidFromTabungan = event.data.metodePembayaran === "Tabungan";
   try {
-    await $fetch("/api/v1/simpanan/mutasi/setoran/saham", {
-      baseURL: getApiUrl(),
+    await apiFetch("/api/v1/simpanan/mutasi/setoran/saham", {
       method: "POST",
-      credentials: "include",
       body: event.data,
     });
   } catch (error) {

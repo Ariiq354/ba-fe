@@ -1,10 +1,9 @@
 import type { TableColumn } from "@nuxt/ui";
 import type { PembiayaanEksternalOption } from "~/features/pembiayaan-eksternal/model";
 import { z } from "zod";
-import { maxExternalAmount } from "~/features/pembiayaan-eksternal/model";
-import { formatSimpananDate } from "~/features/simpanan/model";
-import { getJakartaDate } from "~/utils/date";
+import { formatDate, getJakartaDate } from "~/utils/date";
 import { formatRupiah } from "~/utils/format";
+import { positiveIntSchema } from "~/utils/validation";
 
 const angsuranEksternalSchema = z.object({
   pembiayaanEksternalId: z
@@ -16,16 +15,10 @@ const angsuranEksternalSchema = z.object({
     .refine((date) => date >= "0001-01-01" && date <= getJakartaDate(), {
       message: "Tanggal harus valid dan tidak boleh di masa depan",
     }),
-  jumlahPembayaran: z
-    .number()
-    .optional()
-    .pipe(
-      z
-        .number("Total pembayaran wajib diisi")
-        .int("Harus berupa bilangan bulat")
-        .min(1, "Pembayaran minimal Rp1")
-        .max(maxExternalAmount, "Nominal terlalu besar"),
-    ),
+  jumlahPembayaran: positiveIntSchema("Total pembayaran wajib diisi", {
+    minMessage: "Pembayaran minimal Rp1",
+    maxMessage: "Nominal terlalu besar",
+  }),
   keterangan: z.string().trim(),
 });
 export type TambahAngsuranEksternal = z.output<typeof angsuranEksternalSchema>;
@@ -75,7 +68,7 @@ export const angsuranEksternalColumns: TableColumn<AngsuranEksternal>[] = [
   {
     accessorKey: "tanggalTransaksi",
     header: "Tanggal",
-    cell: ({ row }) => formatSimpananDate(row.original.tanggalTransaksi),
+    cell: ({ row }) => formatDate(row.original.tanggalTransaksi),
   },
   ...(
     [

@@ -6,7 +6,7 @@ import { ANGSURAN_PENDING_KEY } from "~/features/angsuran/data";
 import { PEMBIAYAAN_PENDING_KEY } from "~/features/pembiayaan/data";
 import { PEMINDAHBUKUAN_PENDING_KEY } from "~/features/pemindahbukuan/data";
 import { APPROVAL_SIMPANAN_PENDING_KEY } from "~/features/simpanan/data";
-import { authClient, can } from "~/utils/auth";
+import { authClient, can, hasRole } from "~/utils/auth";
 
 const session = authClient.useSession();
 const canViewApproval = computed(() =>
@@ -180,7 +180,7 @@ const managementItems = computed<NavigationMenuItem[]>(() => {
           },
         ]
       : []),
-    ...(role === "admin"
+    ...(hasRole(role, "admin")
       ? [
           {
             label: "Pembiayaan Eksternal",
@@ -198,7 +198,7 @@ const managementItems = computed<NavigationMenuItem[]>(() => {
 });
 
 const monitoringItems = computed<NavigationMenuItem[]>(() => {
-  if (session.value.data?.user.role !== "admin") return [];
+  if (!hasRole(session.value.data?.user.role, "admin")) return [];
 
   return [
     {
@@ -220,12 +220,17 @@ const monitoringItems = computed<NavigationMenuItem[]>(() => {
 });
 
 const accountingItems = computed<NavigationMenuItem[]>(() => {
-  if (session.value.data?.user.role !== "admin") return [];
-
+  const role = session.value.data?.user.role;
   return [
-    { label: "Jurnal Transaksi", to: "/dashboard/jurnal", icon: "i-tabler-notebook" },
-    { label: "Neraca", to: "/dashboard/neraca", icon: "i-tabler-scale" },
-    { label: "Laba Rugi", to: "/dashboard/laba-rugi", icon: "i-tabler-chart-bar" },
+    ...(can(role, "jurnal", "view")
+      ? [{ label: "Jurnal Transaksi", to: "/dashboard/jurnal", icon: "i-tabler-notebook" }]
+      : []),
+    ...(hasRole(role, "admin")
+      ? [
+          { label: "Neraca", to: "/dashboard/neraca", icon: "i-tabler-scale" },
+          { label: "Laba Rugi", to: "/dashboard/laba-rugi", icon: "i-tabler-chart-bar" },
+        ]
+      : []),
   ];
 });
 

@@ -3,7 +3,7 @@ import type { DropdownMenuItem } from "@nuxt/ui";
 import type { Pembiayaan } from "../model";
 import DataTable from "~/components/table/DataTable.vue";
 import { statusMutasiLabels } from "~/features/simpanan/model";
-import { pembiayaanColumns } from "../model";
+import { pembiayaanColumns, statusTransferLabels } from "../model";
 
 defineProps<{
   data: Pembiayaan[];
@@ -29,9 +29,18 @@ const page = defineModel<number>("page", { default: 1 });
     @view="emit('view', $event)"
   >
     <template #statusApproved-cell="{ row }">
-      <UBadge :color="statusMutasiLabels[row.original.statusApproved].color" variant="subtle">
-        {{ statusMutasiLabels[row.original.statusApproved].label }}
-      </UBadge>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <UBadge :color="statusMutasiLabels[row.original.statusApproved].color" variant="subtle">
+          {{ statusMutasiLabels[row.original.statusApproved].label }}
+        </UBadge>
+        <UBadge
+          v-if="row.original.statusApproved === 'pending'"
+          :color="statusTransferLabels[row.original.statusTransfer].color"
+          variant="outline"
+        >
+          {{ statusTransferLabels[row.original.statusTransfer].label }}
+        </UBadge>
+      </div>
     </template>
     <template #empty>
       <div class="py-8 text-center">

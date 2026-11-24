@@ -1,52 +1,23 @@
 <script setup lang="ts">
-import { useApi } from "~/composables/fetch";
+import SelectWilayah from "./SelectWilayah.vue";
 
-interface Kelurahan {
-  data: {
-    id: string;
-    desaKelurahan: string;
-  }[];
-}
-
-const props = defineProps<{
+defineProps<{
   idKecamatan?: string;
   disabled?: boolean;
 }>();
 
 const selectedKelurahan = defineModel<string>();
-
-const nuxtApp = useNuxtApp();
-const { data, status, execute } = useApi<Kelurahan>("/api/v1/wilayah/desa-kelurahan", {
-  key: computed(() => `kelurahan-options-${props.idKecamatan ?? ""}`),
-  query: { idKecamatan: computed(() => props.idKecamatan) },
-  immediate: Boolean(props.idKecamatan),
-  watch: false,
-  getCachedData: (key) => {
-    return nuxtApp.payload.data[key] || nuxtApp.static.data[key];
-  },
-});
-
-watch(
-  () => props.idKecamatan,
-  (newVal, oldVal) => {
-    if (oldVal !== undefined && newVal !== oldVal) {
-      selectedKelurahan.value = undefined;
-    }
-    if (newVal && newVal !== oldVal) {
-      execute();
-    }
-  },
-);
 </script>
 
 <template>
-  <USelectMenu
+  <SelectWilayah
     v-model="selectedKelurahan"
-    :items="data?.data ?? []"
+    endpoint="/api/v1/wilayah/desa-kelurahan"
+    cache-prefix="kelurahan"
+    parent-param="idKecamatan"
+    :parent-id="idKecamatan"
     label-key="desaKelurahan"
-    value-key="id"
-    :disabled="disabled || !idKecamatan || status === 'pending'"
-    :loading="status === 'pending'"
     placeholder="Pilih Desa / Kelurahan"
+    :disabled="disabled"
   />
 </template>

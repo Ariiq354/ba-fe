@@ -1,12 +1,7 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from "@nuxt/ui";
-import type {
-  MasterInputAkun,
-  MasterInputAkunResponse,
-  MasterInputTransaksi,
-  MasterInputTransaksiSchema,
-} from "../model";
-import { getApiUrl } from "~/composables/fetch";
+import type { MasterInputAkun, MasterInputTransaksi, MasterInputTransaksiSchema } from "../model";
+import { apiFetch, fetchAllPages } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
 import {
   getMasterInputTransaksiChanges,
@@ -27,24 +22,9 @@ const {
   status: akunStatus,
   error: akunError,
   refresh: refreshAkun,
-} = useAsyncData("master-input-transaksi-akun-options", async () => {
-  const accounts: MasterInputAkun[] = [];
-  const limit = 100;
-  let page = 1;
-  let total = 0;
-  do {
-    const response = await $fetch<MasterInputAkunResponse>("/api/v1/master-akun", {
-      baseURL: getApiUrl(),
-      credentials: "include",
-      query: { page, limit, search: "", kategori: "all" },
-    });
-    accounts.push(...response.data);
-    total = response.total;
-    page++;
-    if (!response.data.length) break;
-  } while (accounts.length < total);
-  return accounts;
-});
+} = useAsyncData("master-input-transaksi-akun-options", () =>
+  fetchAllPages<MasterInputAkun>("/api/v1/master-akun", { search: "", kategori: "all" }),
+);
 
 const activeAccounts = computed(() => (akun.value ?? []).filter((account) => account.isActive));
 const accountsReady = computed(
@@ -98,14 +78,12 @@ async function onSubmit(event: FormSubmitEvent<MasterInputTransaksiSchema>) {
     : event.data;
   isLoading.value = true;
   try {
-    await $fetch(
+    await apiFetch(
       props.template
         ? `/api/v1/master-input-transaksi/${props.template.id}`
         : "/api/v1/master-input-transaksi",
       {
-        baseURL: getApiUrl(),
         method: props.template ? "PATCH" : "POST",
-        credentials: "include",
         body,
       },
     );

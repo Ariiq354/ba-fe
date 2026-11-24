@@ -4,7 +4,8 @@ import type { ShuResponse } from "./model";
 import DataTable from "~/components/table/DataTable.vue";
 import { useApi } from "~/composables/fetch";
 import { getAnggotaOptions } from "~/features/simpanan/model";
-import { authClient } from "~/utils/auth";
+import { authClient, hasRole } from "~/utils/auth";
+import { getJakartaYear } from "~/utils/date";
 import { shuColumns } from "./model";
 
 const session = authClient.useSession();
@@ -12,8 +13,8 @@ const actorId = computed(() => {
   const id = Number(session.value.data?.user.id);
   return Number.isFinite(id) ? id : undefined;
 });
-const isAdmin = computed(() => session.value.data?.user.role === "admin");
-const tahun = ref(new Date().getFullYear());
+const isAdmin = computed(() => hasRole(session.value.data?.user.role, "admin"));
+const tahun = ref(getJakartaYear());
 const selection = ref<number>();
 
 const {

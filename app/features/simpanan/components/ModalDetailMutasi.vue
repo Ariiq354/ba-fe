@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { MutasiSimpanan } from "../model";
 import AlasanPenolakan from "~/components/modal/AlasanPenolakan.vue";
+import { formatDate, formatTimestamp } from "~/utils/date";
 import { formatRupiah } from "~/utils/format";
-import { formatSimpananDate, formatSimpananTimestamp } from "../model";
 
 defineProps<{ mutasi: MutasiSimpanan }>();
 const emit = defineEmits<{ close: [] }>();
@@ -26,7 +26,7 @@ const emit = defineEmits<{ close: [] }>();
           </div>
           <div>
             <dt class="text-sm text-muted">Tanggal Transaksi</dt>
-            <dd>{{ formatSimpananDate(mutasi.tanggalTransaksi) }}</dd>
+            <dd>{{ formatDate(mutasi.tanggalTransaksi) }}</dd>
           </div>
           <div>
             <dt class="text-sm text-muted">Jenis Transaksi</dt>
@@ -90,11 +90,11 @@ const emit = defineEmits<{ close: [] }>();
           </div>
           <div>
             <dt class="text-sm text-muted">Waktu Pengajuan</dt>
-            <dd>{{ formatSimpananTimestamp(mutasi.createdAt) }}</dd>
+            <dd>{{ formatTimestamp(mutasi.createdAt) }}</dd>
           </div>
           <div>
             <dt class="text-sm text-muted">Waktu Diproses</dt>
-            <dd>{{ mutasi.approvedAt ? formatSimpananTimestamp(mutasi.approvedAt) : "—" }}</dd>
+            <dd>{{ mutasi.approvedAt ? formatTimestamp(mutasi.approvedAt) : "—" }}</dd>
           </div>
           <div class="sm:col-span-2">
             <dt class="text-sm text-muted">Keterangan</dt>

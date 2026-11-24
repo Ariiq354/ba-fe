@@ -1,11 +1,8 @@
 <script setup lang="ts">
 import type { Angsuran } from "../model";
 import AlasanPenolakan from "~/components/modal/AlasanPenolakan.vue";
-import {
-  formatSimpananDate,
-  formatSimpananTimestamp,
-  statusMutasiLabels,
-} from "~/features/simpanan/model";
+import { statusMutasiLabels } from "~/features/simpanan/model";
+import { formatDate, formatTimestamp } from "~/utils/date";
 import { formatRupiah } from "~/utils/format";
 
 const props = defineProps<{ angsuran: Angsuran }>();
@@ -15,16 +12,16 @@ const details = computed(() => {
   return [
     { label: "Anggota", value: item.memberName },
     { label: "Pembiayaan", value: item.kodePembiayaan },
-    { label: "Tanggal", value: formatSimpananDate(item.tanggalTransaksi) },
+    { label: "Tanggal", value: formatDate(item.tanggalTransaksi) },
     { label: "Status", value: statusMutasiLabels[item.statusApproved].label },
     { label: "Nominal Pembayaran", value: formatRupiah(item.jumlahPembayaran) },
     { label: "Metode Pembayaran", value: item.metodePembayaran },
     { label: "Diajukan Oleh", value: item.creatorName },
-    { label: "Waktu Pengajuan", value: formatSimpananTimestamp(item.createdAt) },
+    { label: "Waktu Pengajuan", value: formatTimestamp(item.createdAt) },
     { label: "Diproses Oleh", value: item.approverName || "—" },
     {
       label: "Waktu Diproses",
-      value: item.approvedAt ? formatSimpananTimestamp(item.approvedAt) : "—",
+      value: item.approvedAt ? formatTimestamp(item.approvedAt) : "—",
     },
   ];
 });

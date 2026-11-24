@@ -1,5 +1,6 @@
 import type { TableColumn } from "@nuxt/ui";
 import { z } from "zod";
+import { formatIsoDate } from "~/utils/date";
 
 export const rolePenggunaSchema = z.enum(["admin", "user", "pj"]);
 
@@ -77,12 +78,6 @@ export function formatPenggunaRole(role: string | null) {
   return roleLabels[role] ?? role;
 }
 
-const dateFormatter = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium" });
-
-export function formatPenggunaDate(date: string) {
-  return dateFormatter.format(new Date(date));
-}
-
 export const penggunaColumns: TableColumn<Pengguna>[] = [
   { accessorKey: "name", header: "Pengguna" },
   {
@@ -96,7 +91,7 @@ export const penggunaColumns: TableColumn<Pengguna>[] = [
   {
     accessorKey: "createdAt",
     header: "Tanggal Daftar",
-    cell: ({ row }) => formatPenggunaDate(row.original.createdAt),
+    cell: ({ row }) => formatIsoDate(row.original.createdAt),
   },
   { id: "pengelolaan", header: "Aksi" },
 ];

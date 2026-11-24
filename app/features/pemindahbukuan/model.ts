@@ -1,11 +1,11 @@
 import type { TableColumn } from "@nuxt/ui";
 import type { HargaSaham, SaldoSimpanan, StatusMutasi } from "~/features/simpanan/model";
 import { z } from "zod";
-import { formatSimpananDate } from "~/features/simpanan/model";
+import { formatDate } from "~/utils/date";
 import { formatRupiah } from "~/utils/format";
+import { MAX_INT32, positiveIntSchema } from "~/utils/validation";
 
-export const maxPemindahbukuanAmount = 2_147_483_647;
-export const hargaNominalSaham = 50_000;
+const defaultHargaNominalSaham = 50_000;
 export const tipePemindahbukuanOptions = [
   { label: "Transfer Tabungan", value: "tabungan_ke_tabungan" as const },
   { label: "Transfer Saham", value: "saham_ke_saham" as const },
@@ -22,38 +22,26 @@ export const tipePemindahbukuanLabels = Object.fromEntries(
   tipePemindahbukuanOptions.map((item) => [item.value, item.label]),
 );
 
-function positiveIntegerSchema(message: string) {
-  return z
-    .number()
-    .optional()
-    .pipe(
-      z
-        .number(message)
-        .int("Harus berupa bilangan bulat")
-        .min(1, "Nilai minimal 1")
-        .max(maxPemindahbukuanAmount, "Nilai maksimal 2.147.483.647"),
-    );
-}
 const commonFields = {
-  idUserSumber: positiveIntegerSchema("Pilih anggota sumber"),
-  idUserTujuan: positiveIntegerSchema("Pilih anggota tujuan"),
+  idUserSumber: positiveIntSchema("Pilih anggota sumber"),
+  idUserTujuan: positiveIntSchema("Pilih anggota tujuan"),
   keterangan: z.string().trim(),
 };
 export const pemindahbukuanSchema = z.discriminatedUnion("tipePemindahbukuan", [
   z.object({
     ...commonFields,
     tipePemindahbukuan: z.literal("tabungan_ke_tabungan"),
-    nominal: positiveIntegerSchema("Nominal wajib diisi"),
+    nominal: positiveIntSchema("Nominal wajib diisi"),
   }),
   z.object({
     ...commonFields,
     tipePemindahbukuan: z.literal("saham_ke_saham"),
-    jumlahSaham: positiveIntegerSchema("Jumlah saham wajib diisi"),
+    jumlahSaham: positiveIntSchema("Jumlah saham wajib diisi"),
   }),
   z.object({
     ...commonFields,
     tipePemindahbukuan: z.literal("tabungan_ke_saham"),
-    jumlahSaham: positiveIntegerSchema("Jumlah saham wajib diisi"),
+    jumlahSaham: positiveIntSchema("Jumlah saham wajib diisi"),
   }),
   z.object({
     idUserSumber: commonFields.idUserSumber,
@@ -66,16 +54,12 @@ export const pemindahbukuanSchema = z.discriminatedUnion("tipePemindahbukuan", [
           .number("Jumlah saham wajib diisi")
           .min(0.5, "Jumlah saham minimal 0,5 lembar")
           .multipleOf(0.5, "Jumlah saham harus kelipatan 0,5 lembar")
-          .max(maxPemindahbukuanAmount, "Jumlah saham melebihi batas transaksi"),
+          .max(MAX_INT32, "Jumlah saham melebihi batas transaksi"),
       ),
     keterangan: commonFields.keterangan,
   }),
 ]);
 export type PengajuanPemindahbukuan = z.output<typeof pemindahbukuanSchema>;
-export const rejectPemindahbukuanSchema = z.object({
-  alasanPenolakan: z.string().trim().min(1, "Alasan penolakan wajib diisi"),
-});
-export type RejectPemindahbukuan = z.output<typeof rejectPemindahbukuanSchema>;
 
 export function getPemindahbukuanLimit(
   tipe: TipePemindahbukuan,
@@ -84,29 +68,30 @@ export function getPemindahbukuanLimit(
 ) {
   if (!balance) return 0;
   if (tipe === "tabungan_ke_tabungan")
-    return Math.max(0, Math.min(balance.saldoEfektif, maxPemindahbukuanAmount));
-  const nominalLimit = Math.floor(maxPemindahbukuanAmount / hargaNominalSaham);
-  if (tipe === "saham_ke_saham")
+    return Math.max(0, Math.min(balance.saldoEfektif, MAX_INT32));
+  if (tipe === "saham_ke_saham") {
+    const nominalPerSaham =
+      price && price.hargaNominal > 0 ? price.hargaNominal : defaultHargaNominalSaham;
+    const nominalLimit = Math.floor(MAX_INT32 / nominalPerSaham);
     return Math.max(0, Math.min(Math.floor(balance.jumlahSahamEfektif), nominalLimit));
-  if (!price || price.hargaJual <= 0) return 0;
+  }
+  if (!price || price.hargaJual <= 0 || price.hargaNominal <= 0) return 0;
+  const nominalPerSaham = price.hargaNominal;
   if (tipe === "pembelian_kembali_saham") {
     const maxUnitValue = Math.max(
-      hargaNominalSaham,
+      nominalPerSaham,
       price.hargaJual,
-      Math.abs(price.hargaJual - hargaNominalSaham),
+      Math.abs(price.hargaJual - nominalPerSaham),
     );
     return Math.max(
       0,
-      Math.floor(Math.min(balance.jumlahSahamEfektif, maxPemindahbukuanAmount / maxUnitValue) * 2) /
-        2,
+      Math.floor(Math.min(balance.jumlahSahamEfektif, MAX_INT32 / maxUnitValue) * 2) / 2,
     );
   }
+  const nominalLimit = Math.floor(MAX_INT32 / nominalPerSaham);
   return Math.max(
     0,
-    Math.min(
-      nominalLimit,
-      Math.floor(Math.min(balance.saldoEfektif, maxPemindahbukuanAmount) / price.hargaJual),
-    ),
+    Math.min(nominalLimit, Math.floor(Math.min(balance.saldoEfektif, MAX_INT32) / price.hargaJual)),
   );
 }
 
@@ -145,8 +130,8 @@ export function getPemindahbukuanSchema(balance?: SaldoSimpanan | null, price?: 
     if (buyback && price) {
       const amounts = [
         data.jumlahSaham * price.hargaJual,
-        data.jumlahSaham * hargaNominalSaham,
-        data.jumlahSaham * Math.abs(price.hargaJual - hargaNominalSaham),
+        data.jumlahSaham * price.hargaNominal,
+        data.jumlahSaham * Math.abs(price.hargaJual - price.hargaNominal),
       ];
       if (amounts.some((amount) => !Number.isSafeInteger(amount))) {
         ctx.addIssue({
@@ -239,7 +224,7 @@ export const pemindahbukuanColumns: TableColumn<Pemindahbukuan>[] = [
   {
     accessorKey: "tanggalTransaksi",
     header: "Tanggal",
-    cell: ({ row }) => formatSimpananDate(row.original.tanggalTransaksi),
+    cell: ({ row }) => formatDate(row.original.tanggalTransaksi),
   },
   {
     accessorKey: "tipePemindahbukuan",

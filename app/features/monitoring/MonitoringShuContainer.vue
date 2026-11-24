@@ -7,9 +7,10 @@ import { useApi } from "~/composables/fetch";
 import { openModal } from "~/composables/modal";
 import ModalGenerateShu from "~/features/shu/components/ModalGenerateShu.vue";
 import ModalPengalihanShu from "~/features/shu/components/ModalPengalihanShu.vue";
+import { getJakartaYear } from "~/utils/date";
 import { monitoringShuColumns } from "./model";
 
-const tahun = ref(new Date().getFullYear());
+const tahun = ref(getJakartaYear());
 const idKelompok = ref<number>();
 const { data, status, error, refresh } = useApi<{ data: MonitoringShu[] }>(
   "/api/v1/shu/monitoring",

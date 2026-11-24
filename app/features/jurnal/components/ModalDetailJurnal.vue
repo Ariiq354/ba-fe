@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { Jurnal } from "../model";
+import { formatDate } from "~/utils/date";
 import { formatRupiah } from "~/utils/format";
-import { formatJurnalDate, getJurnalTotals, jurnalDetailColumns } from "../model";
+import { getJurnalTotals, jurnalDetailColumns } from "../model";
 
 const props = defineProps<{ jurnal: Jurnal }>();
 const emit = defineEmits<{ close: [] }>();
@@ -37,7 +38,7 @@ const difference = computed(() => Math.abs(totals.value.debit - totals.value.kre
             <div class="flex items-center gap-2 text-sm text-toned sm:pt-1">
               <UIcon name="i-tabler-calendar" class="size-4 shrink-0 text-muted" />
               <time :datetime="jurnal.tanggalTransaksi">{{
-                formatJurnalDate(jurnal.tanggalTransaksi)
+                formatDate(jurnal.tanggalTransaksi)
               }}</time>
             </div>
           </div>

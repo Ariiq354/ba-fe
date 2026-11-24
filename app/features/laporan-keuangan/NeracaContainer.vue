@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import type { BagianLaporan, NeracaResponse } from "./model";
 import { useApi } from "~/composables/fetch";
+import { getJakartaYear } from "~/utils/date";
 import { formatRupiah } from "~/utils/format";
 import TabelLaporanKeuangan from "./components/TabelLaporanKeuangan.vue";
 import { bulanLaporan } from "./model";
 
-const tahun = ref(new Date().getFullYear());
+const tahun = ref(getJakartaYear());
 const { data, status, error, refresh } = useApi<NeracaResponse>("/api/v1/jurnal/neraca", {
   query: { tahun },
 });

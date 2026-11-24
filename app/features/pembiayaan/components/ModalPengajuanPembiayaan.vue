@@ -3,16 +3,17 @@ import type { FormSubmitEvent } from "@nuxt/ui";
 import type { PengajuanPembiayaan, SimulasiMarginResponse } from "../model";
 import type { AnggotaOptionsResponse } from "~/features/simpanan/model";
 import { useDebounceFn } from "#imports";
-import { getApiUrl, useApi } from "~/composables/fetch";
+import { apiFetch, useApi } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
 import { getAnggotaOptions, paymentMethodOptions } from "~/features/simpanan/model";
-import { authClient, can } from "~/utils/auth";
-import { maxPembiayaanAmount, pembiayaanSchema } from "../model";
+import { authClient, can, hasRole } from "~/utils/auth";
+import { MAX_INT32 } from "~/utils/validation";
+import { pembiayaanSchema } from "../model";
 
 const props = defineProps<{ refresh: () => Promise<void> }>();
 const emit = defineEmits<{ close: [] }>();
 const session = authClient.useSession();
-const isAdmin = computed(() => session.value.data?.user.role === "admin");
+const isAdmin = computed(() => hasRole(session.value.data?.user.role, "admin"));
 const actorId = computed(() => Number(session.value.data?.user.id));
 const canDelegate = computed(() => can(session.value.data?.user.role, "pembiayaan", "delegate"));
 const canOverride = computed(() =>
@@ -73,10 +74,8 @@ const simulasiSchema = pembiayaanSchema
 const fetchSimulasiMargin = useDebounceFn(
   async (body: ReturnType<typeof simulasiSchema.parse>, signal: AbortSignal) => {
     try {
-      const result = await $fetch<SimulasiMarginResponse>("/api/v1/pembiayaan/simulasi-margin", {
-        baseURL: getApiUrl(),
+      const result = await apiFetch<SimulasiMarginResponse>("/api/v1/pembiayaan/simulasi-margin", {
         method: "POST",
-        credentials: "include",
         body,
         signal,
         retry: 0,
@@ -141,10 +140,8 @@ async function onSubmit(event: FormSubmitEvent<PengajuanPembiayaan>) {
   const recordsTransfer = isAdmin.value;
   isLoading.value = true;
   try {
-    await $fetch("/api/v1/pembiayaan", {
-      baseURL: getApiUrl(),
+    await apiFetch("/api/v1/pembiayaan", {
       method: "POST",
-      credentials: "include",
       retry: 0,
       body: {
         ...event.data,
@@ -227,7 +224,7 @@ async function onSubmit(event: FormSubmitEvent<PengajuanPembiayaan>) {
             <UInputNumber
               v-model="state.jumlahPokok"
               :min="1"
-              :max="maxPembiayaanAmount"
+              :max="MAX_INT32"
               :step="1"
               :increment="false"
               :decrement="false"
@@ -242,7 +239,7 @@ async function onSubmit(event: FormSubmitEvent<PengajuanPembiayaan>) {
             <UInputNumber
               v-model="state.jangkaWaktuBulan"
               :min="1"
-              :max="maxPembiayaanAmount"
+              :max="MAX_INT32"
               :step="1"
               placeholder="Jumlah bulan"
               disable-wheel-change

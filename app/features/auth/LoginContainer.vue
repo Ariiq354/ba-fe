@@ -3,49 +3,46 @@ import type { FormSubmitEvent } from "@nuxt/ui";
 import type { LoginSchema } from "./model";
 import InputPassword from "~/components/input/InputPassword.vue";
 import { useToastError } from "~/composables/toast";
-import { authClient } from "~/utils/auth";
+import { authClient, clearSessionCache } from "~/utils/auth";
 import { initLoginFormdata, loginSchema } from "./model";
 
 const state = reactive({ ...initLoginFormdata });
 
 const isLoading = ref(false);
 async function onSubmit(event: FormSubmitEvent<LoginSchema>) {
-  await authClient.signIn.username(
-    {
+  if (isLoading.value) return;
+  isLoading.value = true;
+  try {
+    const { error } = await authClient.signIn.username({
       username: event.data.username,
       password: event.data.password,
       rememberMe: event.data.rememberMe,
-    },
-    {
-      onRequest: () => {
-        isLoading.value = true;
-      },
-      onSuccess: async () => {
-        isLoading.value = false;
-        await navigateTo("/dashboard");
-      },
-      onError: (err) => {
-        isLoading.value = false;
+    });
 
-        switch (err.error.code) {
-          case "BANNED_USER":
-            useToastError(
-              "Akun belum aktif",
-              "Akun Anda belum aktif. Silakan hubungi administrator.",
-            );
-            break;
-          case "INVALID_USERNAME_OR_PASSWORD":
-            useToastError("Login Gagal", "Username atau password yang Anda masukkan salah.");
-            break;
-          default:
-            useToastError(
-              "Login Gagal",
-              "Terjadi kesalahan. Silakan coba lagi beberapa saat lagi.",
-            );
-        }
-      },
-    },
-  );
+    if (error) {
+      switch (error.code) {
+        case "BANNED_USER":
+          useToastError(
+            "Akun belum aktif",
+            "Akun Anda belum aktif. Silakan hubungi administrator.",
+          );
+          break;
+        case "INVALID_USERNAME_OR_PASSWORD":
+          useToastError("Login Gagal", "Username atau password yang Anda masukkan salah.");
+          break;
+        default:
+          useToastError("Login Gagal", "Terjadi kesalahan. Silakan coba lagi beberapa saat lagi.");
+      }
+      isLoading.value = false;
+      return;
+    }
+
+    clearSessionCache();
+    await navigateTo("/dashboard", { replace: true });
+  } catch {
+    useToastError("Login Gagal", "Terjadi kesalahan. Silakan coba lagi beberapa saat lagi.");
+    isLoading.value = false;
+  }
 }
 </script>
 

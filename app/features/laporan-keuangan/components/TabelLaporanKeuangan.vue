@@ -28,12 +28,9 @@ const columnCount = bulanLaporan.length + 2;
   >
     <table class="w-full text-sm" :aria-busy="loading">
       <caption class="sr-only">
-        {{
-          title
-        }}
+        {{ title }}
         tahun
-        {{
-          tahun
+        {{ tahun
         }}. Nominal dalam rupiah. Angka bulanan merupakan mutasi bersih, bukan saldo kumulatif.
       </caption>
       <thead>

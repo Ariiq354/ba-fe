@@ -6,7 +6,7 @@ import SelectKecamatan from "~/components/select/SelectKecamatan.vue";
 import SelectKelurahan from "~/components/select/SelectKelurahan.vue";
 import SelectKota from "~/components/select/SelectKota.vue";
 import SelectProvinsi from "~/components/select/SelectProvinsi.vue";
-import { getApiUrl, useApi } from "~/composables/fetch";
+import { apiFetch, useApi } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
 import { useUploadFile } from "~/composables/upload";
 import { authClient } from "~/utils/auth";
@@ -32,10 +32,13 @@ const schema = z.object({
   avatar: z
     .file()
     .max(5 * 1024 * 1024, "Ukuran foto profil maksimal 5MB")
-    .mime(["image/png", "image/jpeg", "image/jpg"], "Format foto profil harus PNG, JPEG, atau JPG")
+    .mime(
+      ["image/png", "image/jpeg", "image/jpg", "image/webp"],
+      "Format foto profil harus PNG, JPEG, JPG, atau WebP",
+    )
     .nullish(),
   avatarUrl: z.string().optional(),
-  name: z.string().min(1, "Nama wajib diisi"),
+  name: z.string().trim().min(1, "Nama wajib diisi"),
   noHp: z.string().optional(),
   nik: z.string().optional(),
   namaBank: z.string().optional(),
@@ -51,7 +54,12 @@ type Schema = z.infer<typeof schema>;
 
 const state = ref<Partial<Schema>>({});
 
-const { data: userProfile, status } = useApi<UserProfile>("/api/v1/pengguna/profile");
+const {
+  data: userProfile,
+  status,
+  error,
+  refresh,
+} = useApi<UserProfile>("/api/v1/pengguna/profile");
 
 watch(
   userProfile,
@@ -78,24 +86,28 @@ watch(
 
 const isLoading = ref(false);
 const session = authClient.useSession();
+let uploadedAvatar: { file: File; key: string } | undefined;
 
 async function onSubmit(event: FormSubmitEvent<Schema>) {
+  if (isLoading.value || status.value !== "success") return;
   isLoading.value = true;
   try {
     let uploadedImageKey: string | undefined;
     let imageAction: "keep" | "remove" | "update" = "keep";
 
     if (event.data.avatar instanceof File) {
-      uploadedImageKey = await useUploadFile(event.data.avatar, "avatar");
+      uploadedImageKey =
+        uploadedAvatar?.file === event.data.avatar
+          ? uploadedAvatar.key
+          : await useUploadFile(event.data.avatar, "avatar");
+      uploadedAvatar = { file: event.data.avatar, key: uploadedImageKey };
       imageAction = "update";
     } else if (!state.value.avatarUrl && userProfile.value?.image) {
       imageAction = "remove";
     }
 
-    await $fetch("/api/v1/pengguna/profile", {
-      baseURL: getApiUrl(),
+    await apiFetch("/api/v1/pengguna/profile", {
       method: "PATCH",
-      credentials: "include",
       body: {
         name: event.data.name,
         image: uploadedImageKey,
@@ -126,7 +138,13 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
 </script>
 
 <template>
-  <UModal title="Ubah Profil" description="Perbarui informasi profil Anda." class="max-w-2xl">
+  <UModal
+    title="Ubah Profil"
+    description="Perbarui informasi profil Anda."
+    class="max-w-2xl"
+    :dismissible="!isLoading"
+    :close="isLoading ? false : { onClick: () => emit('close') }"
+  >
     <template #body>
       <div v-if="status === 'pending'" class="space-y-6">
         <USkeleton class="aspect-square w-40 rounded-lg" />
@@ -157,6 +175,17 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
           </div>
         </div>
       </div>
+      <UAlert
+        v-else-if="error"
+        title="Gagal Memuat Profil"
+        description="Data profil belum dapat dimuat. Silakan coba lagi."
+        color="error"
+        variant="subtle"
+        icon="i-tabler-alert-circle"
+        :actions="[
+          { label: 'Coba lagi', color: 'error', variant: 'outline', onClick: () => refresh() },
+        ]"
+      />
       <UForm
         v-else
         id="form-profile"
@@ -169,6 +198,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
           <InputFile
             v-model:file="state.avatar"
             v-model:foto="state.avatarUrl"
+            accept="image/png,image/jpeg,image/jpg,image/webp"
             :disabled="isLoading"
             label="Foto Profil"
             description="(max. 5MB)"
@@ -272,7 +302,13 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
       </UForm>
     </template>
     <template #footer>
-      <UButton icon="i-tabler-x" variant="ghost" :disabled="isLoading" @click="emit('close')">
+      <UButton
+        color="neutral"
+        icon="i-tabler-x"
+        variant="ghost"
+        :disabled="isLoading"
+        @click="emit('close')"
+      >
         Batal
       </UButton>
       <UButton
@@ -280,7 +316,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
         form="form-profile"
         icon="i-tabler-check"
         :loading="isLoading"
-        :disabled="status === 'pending'"
+        :disabled="status !== 'success'"
       >
         Simpan
       </UButton>

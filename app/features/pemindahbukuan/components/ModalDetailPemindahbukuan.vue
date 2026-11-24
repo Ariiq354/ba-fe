@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Pemindahbukuan } from "../model";
 import AlasanPenolakan from "~/components/modal/AlasanPenolakan.vue";
-import { formatSimpananDate, formatSimpananTimestamp } from "~/features/simpanan/model";
+import { formatDate, formatTimestamp } from "~/utils/date";
 import { formatRupiah } from "~/utils/format";
 import {
   formatPemindahbukuanValue,
@@ -55,7 +55,7 @@ const emit = defineEmits<{ close: [] }>();
           </div>
           <div>
             <dt class="text-sm text-muted">Tanggal Transaksi</dt>
-            <dd>{{ formatSimpananDate(transfer.tanggalTransaksi) }}</dd>
+            <dd>{{ formatDate(transfer.tanggalTransaksi) }}</dd>
           </div>
           <div>
             <dt class="text-sm text-muted">Nilai</dt>
@@ -98,11 +98,11 @@ const emit = defineEmits<{ close: [] }>();
           </div>
           <div>
             <dt class="text-sm text-muted">Waktu Pengajuan</dt>
-            <dd>{{ formatSimpananTimestamp(transfer.createdAt) }}</dd>
+            <dd>{{ formatTimestamp(transfer.createdAt) }}</dd>
           </div>
           <div>
             <dt class="text-sm text-muted">Waktu Diproses</dt>
-            <dd>{{ transfer.approvedAt ? formatSimpananTimestamp(transfer.approvedAt) : "—" }}</dd>
+            <dd>{{ transfer.approvedAt ? formatTimestamp(transfer.approvedAt) : "—" }}</dd>
           </div>
           <div class="sm:col-span-2">
             <dt class="text-sm text-muted">Keterangan</dt>

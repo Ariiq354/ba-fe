@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from "@nuxt/ui";
 import type { SetoranTabungan } from "../model";
-import { getApiUrl } from "~/composables/fetch";
+import { apiFetch } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
-import { maxSimpananAmount, paymentMethodOptions, setoranTabunganSchema } from "../model";
+import { MAX_INT32 } from "~/utils/validation";
+import { paymentMethodOptions, setoranTabunganSchema } from "../model";
 
 const props = defineProps<{
   userId: number;
@@ -24,10 +25,8 @@ async function onSubmit(event: FormSubmitEvent<SetoranTabungan>) {
   if (isLoading.value || !ready.value) return;
   isLoading.value = true;
   try {
-    await $fetch("/api/v1/simpanan/mutasi/setoran/tabungan", {
-      baseURL: getApiUrl(),
+    await apiFetch("/api/v1/simpanan/mutasi/setoran/tabungan", {
       method: "POST",
-      credentials: "include",
       body: event.data,
     });
   } catch (error) {
@@ -64,7 +63,7 @@ async function onSubmit(event: FormSubmitEvent<SetoranTabungan>) {
           <UInputNumber
             v-model="state.nilaiTransaksi"
             :min="1"
-            :max="maxSimpananAmount"
+            :max="MAX_INT32"
             :step="1"
             :increment="false"
             :decrement="false"

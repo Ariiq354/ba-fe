@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { getApiUrl } from "~/composables/fetch";
+import { apiFetch } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
 
 const props = defineProps<{
@@ -16,11 +16,9 @@ const loading = ref(false);
 async function onClick() {
   loading.value = true;
   try {
-    await $fetch(props.path, {
-      baseURL: getApiUrl(),
+    await apiFetch(props.path, {
       method: "DELETE",
       body: props.body,
-      credentials: "include",
     });
     useToastSuccess("Berhasil Hapus Data", "Data yang dipilih telah dihapus.");
     await props.refresh();

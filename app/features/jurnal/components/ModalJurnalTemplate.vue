@@ -1,13 +1,11 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from "@nuxt/ui";
-import type {
-  MasterInputTransaksi,
-  MasterInputTransaksiResponse,
-} from "~/features/master-input-transaksi/model";
+import type { MasterInputTransaksi } from "~/features/master-input-transaksi/model";
 import type { JurnalTemplateSchema } from "../model";
-import { getApiUrl } from "~/composables/fetch";
+import { apiFetch, fetchAllPages } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
-import { initJurnalTemplateFormdata, jurnalTemplateSchema, maxJurnalAmount } from "../model";
+import { MAX_INT32 } from "~/utils/validation";
+import { initJurnalTemplateFormdata, jurnalTemplateSchema } from "../model";
 
 const props = defineProps<{ refresh: () => Promise<void> }>();
 const emit = defineEmits<{ close: [] }>();
@@ -20,21 +18,10 @@ const {
   error: templateError,
   refresh: refreshTemplates,
 } = useAsyncData("jurnal-template-options", async () => {
-  const results: MasterInputTransaksi[] = [];
-  const limit = 100;
-  let page = 1;
-  let total = 0;
-  do {
-    const response = await $fetch<MasterInputTransaksiResponse>("/api/v1/master-input-transaksi", {
-      baseURL: getApiUrl(),
-      credentials: "include",
-      query: { page, limit, search: "", isActive: true },
-    });
-    results.push(...response.data);
-    total = response.total;
-    page++;
-    if (!response.data.length) break;
-  } while (results.length < total);
+  const results = await fetchAllPages<MasterInputTransaksi>("/api/v1/master-input-transaksi", {
+    search: "",
+    isActive: true,
+  });
   return results.filter((template) => template.isActive);
 });
 
@@ -52,10 +39,8 @@ async function onSubmit(event: FormSubmitEvent<JurnalTemplateSchema>) {
   if (isLoading.value || !templatesReady.value || !selectedTemplate.value) return;
   isLoading.value = true;
   try {
-    await $fetch("/api/v1/jurnal/template", {
-      baseURL: getApiUrl(),
+    await apiFetch("/api/v1/jurnal/template", {
       method: "POST",
-      credentials: "include",
       body: event.data,
     });
   } catch (error) {
@@ -128,7 +113,7 @@ async function onSubmit(event: FormSubmitEvent<JurnalTemplateSchema>) {
           <UInputNumber
             v-model="state.nominal"
             :min="1"
-            :max="maxJurnalAmount"
+            :max="MAX_INT32"
             :step="1"
             :increment="false"
             :decrement="false"

@@ -1,10 +1,10 @@
 import type { TableColumn } from "@nuxt/ui";
 import type { StatusMutasi } from "~/features/simpanan/model";
 import { z } from "zod";
-import { formatSimpananDate, paymentMethods } from "~/features/simpanan/model";
+import { paymentMethods } from "~/features/simpanan/model";
+import { formatDate } from "~/utils/date";
 import { formatRupiah } from "~/utils/format";
-
-export const maxAngsuranAmount = 2_147_483_647;
+import { MAX_INT32 } from "~/utils/validation";
 
 export function getAngsuranSchema(sisaTagihan: number) {
   return z.object({
@@ -13,20 +13,13 @@ export function getAngsuranSchema(sisaTagihan: number) {
       .number("Nominal wajib diisi")
       .int("Harus berupa bilangan bulat")
       .min(1, "Nominal minimal Rp1")
-      .max(
-        Math.min(sisaTagihan, maxAngsuranAmount),
-        "Nominal melebihi sisa tagihan atau batas transaksi",
-      ),
+      .max(Math.min(sisaTagihan, MAX_INT32), "Nominal melebihi sisa tagihan atau batas transaksi"),
     metodePembayaran: z.enum(paymentMethods, "Pilih metode pembayaran"),
     keterangan: z.string().trim().optional(),
   });
 }
 
-export const rejectAngsuranSchema = z.object({
-  alasanPenolakan: z.string().trim().min(1, "Alasan penolakan wajib diisi"),
-});
 export type PengajuanAngsuran = z.output<ReturnType<typeof getAngsuranSchema>>;
-export type RejectAngsuran = z.output<typeof rejectAngsuranSchema>;
 export type AngsuranAction = "approve" | "reject" | "cancel";
 
 export interface Angsuran {
@@ -69,7 +62,7 @@ export const angsuranColumns: TableColumn<Angsuran>[] = [
   {
     accessorKey: "tanggalTransaksi",
     header: "Tanggal",
-    cell: ({ row }) => formatSimpananDate(row.original.tanggalTransaksi),
+    cell: ({ row }) => formatDate(row.original.tanggalTransaksi),
   },
   { accessorKey: "memberName", header: "Anggota" },
   {

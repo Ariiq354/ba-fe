@@ -24,9 +24,16 @@ export const registerSchema = z
         ["image/png", "image/jpeg", "image/jpg", "image/webp"],
         "Format foto profil harus JPG, PNG, atau WebP",
       ),
-    name: z.string("Nama wajib diisi").min(1, "Nama wajib diisi"),
+    name: z.string("Nama wajib diisi").trim().min(1, "Nama wajib diisi"),
     noHp: z.string("Nomor HP wajib diisi").trim().min(1, "Nomor HP wajib diisi"),
-    username: z.string("Username wajib diisi").min(1, "Username wajib diisi"),
+    username: z
+      .string("Username wajib diisi")
+      .trim()
+      .min(1, "Username wajib diisi")
+      .regex(
+        /^[a-zA-Z0-9._-]+$/,
+        "Username hanya boleh berisi huruf, angka, titik, garis bawah, atau tanda hubung",
+      ),
     password: z.string("Password wajib diisi").min(8, "Password minimal 8 karakter"),
     confirmPassword: z
       .string("Konfirmasi password wajib diisi")

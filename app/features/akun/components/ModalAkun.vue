@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from "@nuxt/ui";
 import type { Akun, AkunSchema } from "../model";
-import { getApiUrl } from "~/composables/fetch";
+import { apiFetch } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
 import { akunSchema, initAkunFormdata, kategoriOptions, normalBalanceOptions } from "../model";
 
@@ -18,14 +18,12 @@ async function onSubmit(event: FormSubmitEvent<AkunSchema>) {
   isLoading.value = true;
 
   try {
-    await $fetch(
+    await apiFetch(
       props.akun
-        ? `/api/v1/master-akun/${encodeURIComponent(props.akun.id)}`
+        ? `/api/v1/master-akun/${encodeURIComponent(String(props.akun.id))}`
         : "/api/v1/master-akun",
       {
-        baseURL: getApiUrl(),
         method: props.akun ? "PATCH" : "POST",
-        credentials: "include",
         body: event.data,
       },
     );

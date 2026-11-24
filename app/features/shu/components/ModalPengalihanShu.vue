@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ReferensiShu } from "../model";
-import { getApiUrl } from "~/composables/fetch";
+import { apiFetch } from "~/composables/fetch";
 import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
 
 const props = defineProps<{ referensi: ReferensiShu; refresh: () => Promise<void> }>();
@@ -14,10 +14,8 @@ async function onConfirm() {
   if (isLoading.value || !canTransfer.value) return;
   isLoading.value = true;
   try {
-    await $fetch("/api/v1/shu/pengalihan", {
-      baseURL: getApiUrl(),
+    await apiFetch("/api/v1/shu/pengalihan", {
       method: "POST",
-      credentials: "include",
       body: { tahun: props.referensi.tahun },
     });
   } catch (error) {
@@ -25,8 +23,14 @@ async function onConfirm() {
       "Gagal Mengalihkan SHU",
       extractErrorMessage(error, "SHU gagal dialihkan. Silakan coba lagi."),
     );
-    emit("close");
-    await props.refresh();
+    const statusCode =
+      error && typeof error === "object" && "statusCode" in error ? Number(error.statusCode) : 0;
+    if (statusCode === 409) {
+      emit("close");
+      await Promise.allSettled([props.refresh()]);
+      return;
+    }
+    isLoading.value = false;
     return;
   }
   useToastSuccess(

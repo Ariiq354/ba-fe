@@ -1,5 +1,5 @@
 import type { TableColumn } from "@nuxt/ui";
-import { formatSimpananDate } from "~/features/simpanan/model";
+import { formatDate } from "~/utils/date";
 import { formatRupiah } from "~/utils/format";
 
 export interface MonitoringSimpanan {
@@ -127,9 +127,7 @@ export const monitoringPembiayaanColumns: TableColumn<MonitoringPembiayaan>[] = 
     accessorKey: "tanggalAkhirAngsuran",
     header: "Akhir Angsuran",
     cell: ({ row }) =>
-      row.original.tanggalAkhirAngsuran
-        ? formatSimpananDate(row.original.tanggalAkhirAngsuran)
-        : "—",
+      row.original.tanggalAkhirAngsuran ? formatDate(row.original.tanggalAkhirAngsuran) : "—",
   },
 ];
 

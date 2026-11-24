@@ -1,41 +1,29 @@
 import type { TableColumn } from "@nuxt/ui";
 import { z } from "zod";
-import { formatSimpananDate } from "~/features/simpanan/model";
-import { getJakartaDate } from "~/utils/date";
+import { formatDate, getJakartaDate } from "~/utils/date";
 import { formatRupiah } from "~/utils/format";
+import { MAX_INT32, positiveIntSchema } from "~/utils/validation";
 
-export const maxExternalAmount = 2_147_483_647;
 export const pembiayaanEksternalSchema = z.object({
   tanggalPembiayaan: z.iso
     .date("Tanggal tidak valid")
     .refine((date) => date >= "0001-01-01" && date <= getJakartaDate(), {
       message: "Tanggal harus valid dan tidak boleh di masa depan",
     }),
-  jumlahPokok: z
-    .number()
-    .optional()
-    .pipe(
-      z
-        .number("Jumlah pokok wajib diisi")
-        .int("Harus berupa bilangan bulat")
-        .min(1, "Jumlah pokok minimal Rp1")
-        .max(maxExternalAmount, "Nominal terlalu besar"),
-    ),
+  jumlahPokok: positiveIntSchema("Jumlah pokok wajib diisi", {
+    minMessage: "Jumlah pokok minimal Rp1",
+    maxMessage: "Nominal terlalu besar",
+  }),
   jumlahMargin: z
     .number("Jumlah margin wajib diisi")
     .int("Harus berupa bilangan bulat")
     .min(0, "Margin tidak boleh negatif")
-    .max(maxExternalAmount, "Nominal terlalu besar"),
-  jangkaWaktuBulan: z
-    .number()
-    .optional()
-    .pipe(
-      z
-        .number("Jangka waktu wajib diisi")
-        .int("Harus berupa bilangan bulat")
-        .min(1, "Jangka waktu minimal 1 bulan")
-        .max(1200, "Jangka waktu maksimal 1.200 bulan"),
-    ),
+    .max(MAX_INT32, "Nominal terlalu besar"),
+  jangkaWaktuBulan: positiveIntSchema("Jangka waktu wajib diisi", {
+    minMessage: "Jangka waktu minimal 1 bulan",
+    max: 1200,
+    maxMessage: "Jangka waktu maksimal 1.200 bulan",
+  }),
   tujuan: z.string().trim().min(1, "Tujuan pembiayaan wajib diisi"),
 });
 export type TambahPembiayaanEksternal = z.output<typeof pembiayaanEksternalSchema>;
@@ -90,7 +78,7 @@ export const pembiayaanEksternalColumns: TableColumn<PembiayaanEksternal>[] = [
   {
     accessorKey: "tanggalPembiayaan",
     header: "Tanggal",
-    cell: ({ row }) => formatSimpananDate(row.original.tanggalPembiayaan),
+    cell: ({ row }) => formatDate(row.original.tanggalPembiayaan),
   },
   { accessorKey: "tujuan", header: "Tujuan" },
   ...(
@@ -113,7 +101,7 @@ export const pembiayaanEksternalColumns: TableColumn<PembiayaanEksternal>[] = [
   {
     accessorKey: "tanggalAkhirAngsuran",
     header: "Akhir Angsuran",
-    cell: ({ row }) => formatSimpananDate(row.original.tanggalAkhirAngsuran),
+    cell: ({ row }) => formatDate(row.original.tanggalAkhirAngsuran),
   },
   { accessorKey: "statusPelunasan", header: "Status" },
   { accessorKey: "creatorName", header: "Dicatat Oleh" },

@@ -10,11 +10,11 @@ export const akunSchema = z.object({
 });
 
 export type AkunSchema = z.output<typeof akunSchema>;
-export type Akun = AkunSchema & { id: string };
+export type Akun = AkunSchema & { id: number };
 export type KategoriFilter = "all" | AkunSchema["kategori"];
 
 export interface AkunResponse {
-  total: string;
+  total: number;
   data: Akun[];
 }
 

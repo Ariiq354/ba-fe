@@ -1,5 +1,6 @@
 import type { TableColumn } from "@nuxt/ui";
 import { z } from "zod";
+import { formatTimestamp } from "~/utils/date";
 import { formatRupiah } from "~/utils/format";
 
 export const sahamSchema = z.object({
@@ -31,16 +32,11 @@ export const initSahamFormdata: Partial<SahamSchema> = {
   hargaJual: undefined,
 };
 
-const dateFormatter = new Intl.DateTimeFormat("id-ID", {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
-
 export const sahamColumns: TableColumn<Saham>[] = [
   {
     accessorKey: "createdAt",
     header: "Tanggal Penetapan",
-    cell: ({ row }) => dateFormatter.format(new Date(row.original.createdAt)),
+    cell: ({ row }) => formatTimestamp(row.original.createdAt),
   },
   {
     accessorKey: "hargaNominal",

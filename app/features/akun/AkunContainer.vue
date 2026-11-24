@@ -34,7 +34,7 @@ function openForm(akun?: Akun) {
   openModal(ModalAkun, { akun, refresh: refreshList });
 }
 
-function deleteAkun(ids: string[]) {
+function deleteAkun(ids: number[]) {
   openModal(ModalConfirmDelete, {
     title: "Hapus Akun",
     description: `Apakah Anda yakin ingin menghapus ${ids.length} akun yang dipilih?`,
