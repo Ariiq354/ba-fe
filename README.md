@@ -2,8 +2,7 @@
 
 Frontend Nuxt SPA (`ssr: false`) yang di-deploy sebagai website statis di
 Cloudflare Workers Static Assets. URL API dan gambar dikonfigurasi melalui
-`runtimeConfig.public` di `nuxt.config.ts` (`NUXT_PUBLIC_API_URL` dan
-`NUXT_PUBLIC_IMAGE_URL`, lihat `.env.example`).
+`runtimeConfig.public` di `nuxt.config.ts`.
 
 ## Development
 

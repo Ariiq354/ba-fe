@@ -1,22 +1,3 @@
-const defaultApiUrl = "https://api.ubberkahamanah.my.id";
-const defaultImageUrl = "https://assets.ubberkahamanah.my.id";
-
-function normalizeUrl(value: string | undefined, fallback: string) {
-  return (value?.trim() || fallback).replace(/\/+$/, "");
-}
-
-function getOrigin(url: string) {
-  try {
-    return new URL(url).origin;
-  } catch {
-    return url;
-  }
-}
-
-const apiUrl = normalizeUrl(process.env.NUXT_PUBLIC_API_URL, defaultApiUrl);
-const imageUrl = normalizeUrl(process.env.NUXT_PUBLIC_IMAGE_URL, defaultImageUrl);
-
-// https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   compatibilityDate: "2025-07-15",
   devtools: { enabled: false },
@@ -26,8 +7,8 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     public: {
-      apiUrl,
-      imageUrl,
+      apiUrl: "https://api.ubberkahamanah.my.id",
+      imageUrl: "https://assets.ubberkahamanah.my.id",
     },
   },
 
@@ -59,7 +40,8 @@ export default defineNuxtConfig({
     headers: {
       crossOriginResourcePolicy: "same-site",
       contentSecurityPolicy: {
-        "img-src": ["'self'", "data:", "blob:", getOrigin(imageUrl)],
+        "script-src": ["'self'"],
+        "img-src": ["'self'", "data:", "blob:", "https://assets.ubberkahamanah.my.id"],
       },
     },
   },
