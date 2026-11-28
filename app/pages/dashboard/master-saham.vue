@@ -11,7 +11,7 @@ definePageMeta({
 });
 
 useHead({
-  title: "Master Saham · Berkah Amanah",
+  title: "Master Saham",
 });
 </script>
 

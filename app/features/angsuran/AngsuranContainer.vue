@@ -3,12 +3,10 @@ import type { DropdownMenuItem } from "@nuxt/ui";
 import type { Angsuran, AngsuranAction, AngsuranResponse } from "./model";
 import type { StatusMutasi } from "~/features/simpanan/model";
 import InputSearch from "~/components/input/InputSearch.vue";
-import { useApi } from "~/composables/fetch";
 import { openModal } from "~/composables/modal";
-import { usePaginatedRefresh } from "~/composables/pagination";
-import { PAGE_SIZE } from "~/constants";
+import { useCurrentActor } from "~/composables/useActorAnggota";
+import { usePaginatedList } from "~/composables/usePaginatedList";
 import { statusMutasiOptions } from "~/features/simpanan/model";
-import { authClient } from "~/utils/auth";
 import ModalDetailAngsuran from "./components/ModalDetailAngsuran.vue";
 import ModalPengajuanAngsuran from "./components/ModalPengajuanAngsuran.vue";
 import ModalProsesAngsuran from "./components/ModalProsesAngsuran.vue";
@@ -16,53 +14,45 @@ import TabelAngsuran from "./components/TabelAngsuran.vue";
 import { ANGSURAN_APPROVAL_LIST_KEY, ANGSURAN_LIST_KEY, refreshAngsuranData } from "./data";
 import { canCancelAngsuran } from "./model";
 
-const props = withDefaults(defineProps<{ approval?: boolean }>(), { approval: false });
-const session = authClient.useSession();
-const actorId = computed(() => Number(session.value.data?.user.id));
-const page = ref(1);
-const search = ref("");
-const statusFilter = ref<"all" | StatusMutasi>("all");
-const limit = PAGE_SIZE;
-const listKey = props.approval ? ANGSURAN_APPROVAL_LIST_KEY : ANGSURAN_LIST_KEY;
-watch(
-  [search, statusFilter],
-  () => {
-    page.value = 1;
-  },
-  { flush: "sync" },
-);
+const { approval = false } = defineProps<{ approval?: boolean }>();
 
-const { data, status, error, refresh } = useApi<AngsuranResponse>("/api/v1/angsuran", {
+const { actorId } = useCurrentActor();
+const search = shallowRef("");
+const statusFilter = shallowRef<"all" | StatusMutasi>("all");
+const listKey = computed(() => (approval ? ANGSURAN_APPROVAL_LIST_KEY : ANGSURAN_LIST_KEY));
+
+const { page, data, status, error, total, refreshList } = usePaginatedList<
+  AngsuranResponse,
+  { search: string; status: "all" | StatusMutasi }
+>("/api/v1/angsuran", {
   key: listKey,
-  query: { page, limit, search, status: statusFilter },
+  query: () => ({ search: search.value, status: statusFilter.value }),
+  filters: [search, statusFilter],
 });
-const total = computed(() => data.value?.total ?? 0);
-const refreshList = usePaginatedRefresh({ page, total, error, limit, refresh });
 
 async function refreshData(userId: number) {
-  await Promise.all([refreshList(), refreshAngsuranData(userId)]);
+  await Promise.all([refreshList(), refreshAngsuranData(userId, listKey.value)]);
 }
+
 function openForm() {
   openModal(ModalPengajuanAngsuran, {
     refresh: refreshData,
   });
 }
+
 function viewAngsuran(item: Angsuran) {
   openModal(ModalDetailAngsuran, { angsuran: item });
 }
+
 function processAngsuran(item: Angsuran, action: AngsuranAction) {
   if (status.value !== "success" || item.statusApproved !== "pending") return;
-  if (
-    action === "cancel"
-      ? props.approval || !canCancelAngsuran(item, actorId.value)
-      : !props.approval
-  )
-    return;
+  if (action === "cancel" ? approval || !canCancelAngsuran(item, actorId.value) : !approval) return;
   openModal(ModalProsesAngsuran, { angsuran: item, action, refresh: refreshData });
 }
+
 function getDropdownItems(item: Angsuran): DropdownMenuItem[] {
   if (status.value !== "success" || item.statusApproved !== "pending") return [];
-  if (props.approval)
+  if (approval)
     return [
       {
         label: "Setujui",
@@ -90,12 +80,12 @@ function getDropdownItems(item: Angsuran): DropdownMenuItem[] {
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div class="min-w-0 space-y-6">
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <h1 class="text-2xl font-semibold text-highlighted">
+        <h2 class="text-2xl font-semibold text-highlighted">
           {{ approval ? "Daftar Angsuran" : "Angsuran" }}
-        </h1>
+        </h2>
         <p class="mt-1 text-sm text-muted">
           {{
             approval
@@ -104,12 +94,12 @@ function getDropdownItems(item: Angsuran): DropdownMenuItem[] {
           }}
         </p>
       </div>
-      <UButton v-if="!approval" icon="i-tabler-plus" class="justify-center" @click="openForm"
-        >Ajukan Angsuran</UButton
-      >
+      <UButton v-if="!approval" icon="i-tabler-plus" class="justify-center" @click="openForm">
+        Ajukan Angsuran
+      </UButton>
     </div>
     <UCard>
-      <div class="space-y-4">
+      <div class="min-w-0 space-y-4">
         <div class="flex flex-col gap-3 lg:flex-row">
           <InputSearch
             v-model="search"
@@ -125,6 +115,7 @@ function getDropdownItems(item: Angsuran): DropdownMenuItem[] {
         </div>
         <UAlert
           v-if="error"
+          role="alert"
           title="Gagal Memuat Angsuran"
           color="error"
           variant="subtle"

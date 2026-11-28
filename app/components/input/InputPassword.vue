@@ -1,11 +1,20 @@
 <script setup lang="ts">
-defineProps<{
+const {
+  disabled,
+  loading,
+  placeholder,
+  autocomplete = "current-password",
+  enterkeyhint,
+} = defineProps<{
   disabled?: boolean;
   loading?: boolean;
   placeholder?: string;
+  autocomplete?: "current-password" | "new-password" | "off";
+  enterkeyhint?: "enter" | "done" | "go" | "next" | "previous" | "search" | "send";
 }>();
+
 const inputId = useId();
-const show = ref(false);
+const show = shallowRef(false);
 const password = defineModel<string>();
 </script>
 
@@ -13,11 +22,14 @@ const password = defineModel<string>();
   <UInput
     :id="inputId"
     v-model="password"
-    :placeholder
+    :placeholder="placeholder"
     :type="show ? 'text' : 'password'"
+    :autocomplete="autocomplete"
+    :enterkeyhint="enterkeyhint"
     :ui="{ trailing: 'pe-1' }"
-    :disabled
-    :loading
+    :disabled="disabled"
+    :loading="loading"
+    class="w-full"
   >
     <template #trailing>
       <UButton
@@ -29,18 +41,8 @@ const password = defineModel<string>();
         :aria-label="show ? 'Sembunyikan password' : 'Tampilkan password'"
         :aria-pressed="show"
         :aria-controls="inputId"
-        @click="
-          () => {
-            show = !show;
-          }
-        "
+        @click="show = !show"
       />
     </template>
   </UInput>
 </template>
-
-<style>
-::-ms-reveal {
-  display: none;
-}
-</style>

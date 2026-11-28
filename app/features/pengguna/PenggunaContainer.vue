@@ -2,17 +2,19 @@
 import type { Pengguna, PenggunaResponse, RolePengguna, StatusPenggunaFilter } from "./model";
 import InputSearch from "~/components/input/InputSearch.vue";
 import DataTable from "~/components/table/DataTable.vue";
-import { getImageUrl, useApi } from "~/composables/fetch";
+import { getImageUrl } from "~/composables/fetch";
 import { openModal } from "~/composables/modal";
-import { usePaginatedRefresh } from "~/composables/pagination";
-import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
-import { PAGE_SIZE } from "~/constants";
+import { useToastError, useToastSuccess } from "~/composables/toast";
+import { clearAnggotaOptionsCache, useCurrentActor } from "~/composables/useActorAnggota";
+import { usePaginatedList } from "~/composables/usePaginatedList";
 import { authClient } from "~/utils/auth";
+import { extractErrorMessage } from "~/utils/error";
 import ModalDetailPengguna from "./components/ModalDetailPengguna.vue";
 import {
   canChangePenggunaRole,
   formatPenggunaRole,
   getPenggunaStatus,
+  PENGGUNA_LIST_KEY,
   penggunaColumns,
   rolePenggunaOptions,
   rolePenggunaSchema,
@@ -20,85 +22,107 @@ import {
   statusPenggunaLabels,
 } from "./model";
 
-const page = ref(1);
-const search = ref("");
-const statusFilter = ref<StatusPenggunaFilter>("all");
-const limit = PAGE_SIZE;
-const session = authClient.useSession();
-const pendingRoles = ref<Partial<Record<number, RolePengguna>>>({});
+const { actorId } = useCurrentActor();
+const search = shallowRef("");
+const statusFilter = shallowRef<StatusPenggunaFilter>("all");
+const pendingRoles = shallowRef<Partial<Record<number, RolePengguna>>>({});
 
-watch(
-  [search, statusFilter],
-  () => {
-    page.value = 1;
-  },
-  { flush: "sync" },
-);
-
-const { data, status, error, refresh } = useApi<PenggunaResponse>("/api/v1/pengguna", {
-  query: { page, limit, search, status: statusFilter },
+const { page, data, status, error, total, refreshList } = usePaginatedList<
+  PenggunaResponse,
+  { search: string; status: StatusPenggunaFilter }
+>("/api/v1/pengguna", {
+  key: PENGGUNA_LIST_KEY,
+  query: () => ({ search: search.value, status: statusFilter.value }),
+  filters: [search, statusFilter],
 });
-const total = computed(() => data.value?.total ?? 0);
 
-const refreshList = usePaginatedRefresh({ page, total, error, limit, refresh });
+interface PenggunaRowMeta {
+  status: ReturnType<typeof getPenggunaStatus>;
+  selectedRole: RolePengguna | undefined;
+  roleOptions: Array<{ label: string | undefined; value: RolePengguna; disabled: boolean }>;
+  isCurrentUser: boolean;
+  isPending: boolean;
+}
+
+const rowMetaMap = computed(() => {
+  const map = new Map<number, PenggunaRowMeta>();
+  for (const pengguna of data.value?.data ?? []) {
+    const pendingRole = pendingRoles.value[pengguna.id];
+    const parsedRole = pendingRole
+      ? { success: true as const, data: pendingRole }
+      : rolePenggunaSchema.safeParse(pengguna.role ?? "user");
+
+    map.set(pengguna.id, {
+      status: getPenggunaStatus(pengguna),
+      selectedRole: parsedRole.success ? parsedRole.data : undefined,
+      roleOptions: rolePenggunaOptions.map((option) => ({
+        ...option,
+        disabled: !canChangePenggunaRole(pengguna, option.value),
+      })),
+      isCurrentUser: actorId.value !== undefined && actorId.value === pengguna.id,
+      isPending: !!pendingRole,
+    });
+  }
+  return map;
+});
+
+function getRowMeta(pengguna: Pengguna): PenggunaRowMeta {
+  return (
+    rowMetaMap.value.get(pengguna.id) ?? {
+      status: getPenggunaStatus(pengguna),
+      selectedRole: undefined,
+      roleOptions: rolePenggunaOptions.map((option) => ({
+        ...option,
+        disabled: !canChangePenggunaRole(pengguna, option.value),
+      })),
+      isCurrentUser: actorId.value !== undefined && actorId.value === pengguna.id,
+      isPending: !!pendingRoles.value[pengguna.id],
+    }
+  );
+}
+
+function setPendingRole(id: number, role: RolePengguna) {
+  pendingRoles.value = { ...pendingRoles.value, [id]: role };
+}
+
+function clearPendingRole(id: number) {
+  const { [id]: _, ...rest } = pendingRoles.value;
+  pendingRoles.value = rest;
+}
 
 function viewPengguna(pengguna: Pengguna) {
   openModal(ModalDetailPengguna, { pengguna, refresh: refreshList });
 }
 
-function getRoleOptions(pengguna: Pengguna) {
-  return rolePenggunaOptions.map((option) => ({
-    ...option,
-    disabled: !canChangePenggunaRole(pengguna, option.value),
-  }));
-}
-
-function getSelectedRole(pengguna: Pengguna) {
-  const pendingRole = pendingRoles.value[pengguna.id];
-  if (pendingRole) return pendingRole;
-  const result = rolePenggunaSchema.safeParse(pengguna.role ?? "user");
-  return result.success ? result.data : undefined;
-}
-
-function isCurrentUser(pengguna: Pengguna) {
-  return String(session.value.data?.user.id) === String(pengguna.id);
-}
-
 async function setPenggunaRole(pengguna: Pengguna, value: unknown) {
   const result = rolePenggunaSchema.safeParse(value);
-  if (
-    !result.success ||
-    isCurrentUser(pengguna) ||
-    pendingRoles.value[pengguna.id] ||
-    status.value === "pending"
-  )
-    return;
+  const meta = getRowMeta(pengguna);
+  if (!result.success || meta.isCurrentUser || meta.isPending || status.value === "pending") return;
   const role = result.data;
   if (role === (pengguna.role ?? "user") || !canChangePenggunaRole(pengguna, role)) return;
 
-  pendingRoles.value[pengguna.id] = role;
+  setPendingRole(pengguna.id, role);
   try {
-    const { error } = await authClient.admin.setRole({
+    const { error: setRoleError } = await authClient.admin.setRole({
       userId: String(pengguna.id),
       role,
     });
-    if (error) throw new Error(error.message || "Role pengguna gagal diubah.");
-  } catch (error) {
+    if (setRoleError) throw new Error(setRoleError.message || "Role pengguna gagal diubah.");
+  } catch (err) {
     useToastError(
       "Gagal Mengubah Role",
-      extractErrorMessage(error, "Role pengguna gagal diubah. Silakan coba lagi."),
+      extractErrorMessage(err, "Role pengguna gagal diubah. Silakan coba lagi."),
     );
-    delete pendingRoles.value[pengguna.id];
+    clearPendingRole(pengguna.id);
     return;
   }
 
-  pengguna.role = role;
+  clearAnggotaOptionsCache();
   useToastSuccess(
     "Role Berhasil Diubah",
     `${pengguna.name} sekarang menjadi ${formatPenggunaRole(role)}.`,
   );
   try {
-    if (String(session.value.data?.user.id) === String(pengguna.id)) await session.value.refetch();
     await refreshList();
   } catch {
     useToastError(
@@ -106,16 +130,16 @@ async function setPenggunaRole(pengguna: Pengguna, value: unknown) {
       "Role sudah tersimpan, tetapi data terbaru belum dapat dimuat. Silakan muat ulang halaman.",
     );
   } finally {
-    delete pendingRoles.value[pengguna.id];
+    clearPendingRole(pengguna.id);
   }
 }
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div class="min-w-0 space-y-6">
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <h1 class="text-2xl font-semibold text-highlighted">Daftar Pengguna</h1>
+        <h2 class="text-2xl font-semibold text-highlighted">Daftar Pengguna</h2>
         <p class="mt-1 text-sm text-muted">
           Lihat profil pengguna, verifikasi pendaftaran, dan kelola role pengguna.
         </p>
@@ -123,7 +147,7 @@ async function setPenggunaRole(pengguna: Pengguna, value: unknown) {
     </div>
 
     <UCard>
-      <div class="space-y-4">
+      <div class="min-w-0 space-y-4">
         <div class="flex flex-col gap-3 sm:flex-row">
           <InputSearch
             v-model="search"
@@ -140,6 +164,7 @@ async function setPenggunaRole(pengguna: Pengguna, value: unknown) {
 
         <UAlert
           v-if="error"
+          role="alert"
           title="Gagal Memuat Pengguna"
           description="Data pengguna belum dapat dimuat. Silakan coba lagi."
           color="error"
@@ -166,7 +191,8 @@ async function setPenggunaRole(pengguna: Pengguna, value: unknown) {
                 :src="getImageUrl(row.original.image)"
                 :alt="row.original.name"
                 size="lg"
-                loading="lazy"
+                width="36"
+                height="36"
               />
               <div class="space-y-0.5">
                 <p class="font-medium">
@@ -179,7 +205,7 @@ async function setPenggunaRole(pengguna: Pengguna, value: unknown) {
             </div>
           </template>
           <template #noAnggota-cell="{ row }">
-            <span class="font-mono">{{ row.original.noAnggota || "—" }}</span>
+            <span class="font-mono tabular-nums">{{ row.original.noAnggota || "—" }}</span>
           </template>
           <template #kelompok-cell="{ row }">
             <div>
@@ -191,14 +217,14 @@ async function setPenggunaRole(pengguna: Pengguna, value: unknown) {
           </template>
           <template #role-cell="{ row }">
             <USelect
-              :model-value="getSelectedRole(row.original)"
-              :items="getRoleOptions(row.original)"
-              :loading="!!pendingRoles[row.original.id]"
+              :model-value="getRowMeta(row.original).selectedRole"
+              :items="getRowMeta(row.original).roleOptions"
+              :loading="getRowMeta(row.original).isPending"
               :disabled="
                 status === 'pending' ||
-                !!pendingRoles[row.original.id] ||
+                getRowMeta(row.original).isPending ||
                 row.original.banned === true ||
-                isCurrentUser(row.original)
+                getRowMeta(row.original).isCurrentUser
               "
               :aria-label="`Role ${row.original.name}`"
               size="sm"
@@ -209,13 +235,13 @@ async function setPenggunaRole(pengguna: Pengguna, value: unknown) {
           <template #status-cell="{ row }">
             <div class="space-y-1">
               <UBadge
-                :color="statusPenggunaLabels[getPenggunaStatus(row.original)].color"
+                :color="statusPenggunaLabels[getRowMeta(row.original).status].color"
                 variant="subtle"
               >
-                {{ statusPenggunaLabels[getPenggunaStatus(row.original)].label }}
+                {{ statusPenggunaLabels[getRowMeta(row.original).status].label }}
               </UBadge>
               <p
-                v-if="getPenggunaStatus(row.original) === 'banned' && row.original.banReason"
+                v-if="getRowMeta(row.original).status === 'banned' && row.original.banReason"
                 class="max-w-xs text-xs text-muted whitespace-normal"
               >
                 {{ row.original.banReason }}
@@ -225,22 +251,22 @@ async function setPenggunaRole(pengguna: Pengguna, value: unknown) {
           <template #pengelolaan-cell="{ row }">
             <UButton
               :icon="
-                getPenggunaStatus(row.original) === 'pending'
+                getRowMeta(row.original).status === 'pending'
                   ? 'i-tabler-user-check'
                   : 'i-tabler-eye'
               "
-              :color="getPenggunaStatus(row.original) === 'pending' ? 'primary' : 'neutral'"
+              :color="getRowMeta(row.original).status === 'pending' ? 'primary' : 'neutral'"
               size="sm"
               variant="soft"
               :disabled="status === 'pending'"
               @click="viewPengguna(row.original)"
             >
-              {{ getPenggunaStatus(row.original) === "pending" ? "Verifikasi" : "Lihat Profil" }}
+              {{ getRowMeta(row.original).status === "pending" ? "Verifikasi" : "Lihat Profil" }}
             </UButton>
           </template>
           <template #empty>
             <div class="py-8 text-center">
-              <UIcon name="i-tabler-users" class="mb-2 size-8 text-dimmed" />
+              <UIcon name="i-tabler-users" aria-hidden="true" class="mb-2 size-8 text-dimmed" />
               <p class="font-medium text-highlighted">
                 {{
                   search || statusFilter !== "all"

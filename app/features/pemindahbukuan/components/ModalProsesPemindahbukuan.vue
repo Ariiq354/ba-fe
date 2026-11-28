@@ -2,7 +2,8 @@
 import type { Pemindahbukuan } from "../model";
 import ModalProsesPengajuan from "~/components/modal/ModalProsesPengajuan.vue";
 import { apiFetch } from "~/composables/fetch";
-import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
+import { runSafeRefresh, useToastError, useToastSuccess } from "~/composables/toast";
+import { extractErrorMessage } from "~/utils/error";
 import { formatRupiah } from "~/utils/format";
 import {
   formatPemindahbukuanValue,
@@ -11,13 +12,14 @@ import {
   tipePemindahbukuanLabels,
 } from "../model";
 
-const props = defineProps<{
+const { transfer, action, refresh } = defineProps<{
   transfer: Pemindahbukuan;
   action: "approve" | "reject" | "cancel";
   refresh: (userIds: number[]) => Promise<void>;
 }>();
 const emit = defineEmits<{ close: [] }>();
-const isLoading = ref(false);
+
+const isLoading = shallowRef(false);
 const labels = {
   approve: {
     title: "Setujui Pemindahbukuan",
@@ -41,27 +43,23 @@ const labels = {
     color: "warning",
   },
 } as const;
-const canProcess = computed(() => props.transfer.statusApproved === "pending");
+const canProcess = computed(() => transfer.statusApproved === "pending");
 
 async function onConfirm(alasanPenolakan?: string) {
-  if (
-    isLoading.value ||
-    !canProcess.value ||
-    (props.action === "reject" && !alasanPenolakan?.trim())
-  )
+  if (isLoading.value || !canProcess.value || (action === "reject" && !alasanPenolakan?.trim()))
     return;
   isLoading.value = true;
   try {
     await apiFetch(
-      props.action === "cancel"
+      action === "cancel"
         ? "/api/v1/pemindahbukuan"
-        : `/api/v1/pemindahbukuan/${props.transfer.id}/${props.action}`,
+        : `/api/v1/pemindahbukuan/${transfer.id}/${action}`,
       {
-        method: props.action === "cancel" ? "DELETE" : "PATCH",
+        method: action === "cancel" ? "DELETE" : "PATCH",
         body:
-          props.action === "cancel"
-            ? { ids: [props.transfer.id] }
-            : props.action === "reject"
+          action === "cancel"
+            ? { ids: [transfer.id] }
+            : action === "reject"
               ? { alasanPenolakan }
               : undefined,
       },
@@ -75,17 +73,16 @@ async function onConfirm(alasanPenolakan?: string) {
     return;
   }
   useToastSuccess(
-    labels[props.action].success,
-    props.action === "approve" && props.transfer.tipePemindahbukuan === "pembelian_kembali_saham"
+    labels[action].success,
+    action === "approve" && transfer.tipePemindahbukuan === "pembelian_kembali_saham"
       ? "Pembelian kembali saham telah dicatat."
-      : labels[props.action].description,
+      : labels[action].description,
   );
   emit("close");
-  await props.refresh(
-    [props.transfer.idUserSumber, props.transfer.idUserTujuan].filter(
-      (id): id is number => id != null,
-    ),
+  const affectedUserIds = [transfer.idUserSumber, transfer.idUserTujuan].filter(
+    (id): id is number => id != null,
   );
+  runSafeRefresh(() => refresh(affectedUserIds));
 }
 </script>
 
@@ -95,7 +92,6 @@ async function onConfirm(alasanPenolakan?: string) {
     :description="transfer.kodeTransaksi"
     :confirm-label="labels[action].button"
     :confirm-color="labels[action].color"
-    form-id="form-reject-pemindahbukuan"
     :is-reject="action === 'reject'"
     :loading="isLoading"
     :can-process="canProcess"
@@ -103,20 +99,27 @@ async function onConfirm(alasanPenolakan?: string) {
     @close="emit('close')"
     @confirm="onConfirm"
   >
-    <div class="space-y-2">
-      <p class="font-medium">
-        {{ transfer.sourceMemberName }} → {{ getPemindahbukuanDestination(transfer) }}
-      </p>
-      <p class="text-sm text-muted">
-        {{ tipePemindahbukuanLabels[transfer.tipePemindahbukuan] }}
-      </p>
-      <p class="text-lg font-semibold">
-        {{ formatPemindahbukuanValue(transfer) }}
-      </p>
-      <p v-if="transfer.tipePemindahbukuan !== 'tabungan_ke_tabungan'" class="text-sm text-muted">
-        {{ getPemindahbukuanNominalLabel(transfer.tipePemindahbukuan) }}:
-        {{ formatRupiah(transfer.nominal) }}
-      </p>
-    </div>
+    <dl class="space-y-3 text-sm">
+      <div>
+        <dt class="text-muted">Sumber → Tujuan</dt>
+        <dd class="font-medium text-highlighted">
+          {{ transfer.sourceMemberName }} → {{ getPemindahbukuanDestination(transfer) }}
+        </dd>
+      </div>
+      <div>
+        <dt class="text-muted">Jenis Pemindahbukuan</dt>
+        <dd>{{ tipePemindahbukuanLabels[transfer.tipePemindahbukuan] }}</dd>
+      </div>
+      <div>
+        <dt class="text-muted">Nilai</dt>
+        <dd class="text-base font-semibold tabular-nums">
+          {{ formatPemindahbukuanValue(transfer) }}
+        </dd>
+      </div>
+      <div v-if="transfer.tipePemindahbukuan !== 'tabungan_ke_tabungan'">
+        <dt class="text-muted">{{ getPemindahbukuanNominalLabel(transfer.tipePemindahbukuan) }}</dt>
+        <dd class="tabular-nums">{{ formatRupiah(transfer.nominal) }}</dd>
+      </div>
+    </dl>
   </ModalProsesPengajuan>
 </template>

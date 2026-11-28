@@ -2,10 +2,12 @@
 import type { BagianLaporan, LabaRugiResponse, RingkasanLaporan } from "./model";
 import { useApi } from "~/composables/fetch";
 import { getJakartaYear } from "~/utils/date";
+import LaporanKeuanganLayout from "./components/LaporanKeuanganLayout.vue";
 import TabelLaporanKeuangan from "./components/TabelLaporanKeuangan.vue";
 
-const tahun = ref(getJakartaYear());
+const tahun = shallowRef(getJakartaYear());
 const { data, status, error, refresh } = useApi<LabaRugiResponse>("/api/v1/jurnal/laba-rugi", {
+  key: "laporan-laba-rugi",
   query: { tahun },
 });
 const bagian = computed<BagianLaporan[]>(() => {
@@ -35,46 +37,16 @@ const labaRugi = computed<RingkasanLaporan | undefined>(() => {
     jumlah: ringkasan.totalLabaRugi,
   };
 });
-
-function updateTahun(value: number) {
-  if (Number.isInteger(value) && value >= 1 && value <= 9999) tahun.value = value;
-}
 </script>
 
 <template>
-  <div class="min-w-0 space-y-6">
-    <UFormField label="Tahun">
-      <UInputNumber
-        :model-value="tahun"
-        :min="1"
-        :max="9999"
-        :step="1"
-        :format-options="{ useGrouping: false, maximumFractionDigits: 0 }"
-        aria-label="Tahun laporan Laba Rugi"
-        class="w-40"
-        @update:model-value="updateTahun"
-      />
-    </UFormField>
-    <UCard>
-      <UAlert
-        v-if="error"
-        title="Gagal Memuat Laba Rugi"
-        description="Data laporan belum dapat dimuat. Silakan coba lagi."
-        color="error"
-        variant="subtle"
-        icon="i-tabler-alert-circle"
-        :actions="[
-          { label: 'Coba lagi', color: 'error', variant: 'outline', onClick: () => refresh() },
-        ]"
-      />
-      <TabelLaporanKeuangan
-        v-else
-        title="Laba Rugi"
-        :tahun="tahun"
-        :bagian="bagian"
-        :ringkasan="labaRugi"
-        :loading="status === 'pending'"
-      />
-    </UCard>
-  </div>
+  <LaporanKeuanganLayout v-model:tahun="tahun" title="Laba Rugi" :error="error" @retry="refresh">
+    <TabelLaporanKeuangan
+      title="Laba Rugi"
+      :tahun="tahun"
+      :bagian="bagian"
+      :ringkasan="labaRugi"
+      :loading="status === 'pending'"
+    />
+  </LaporanKeuanganLayout>
 </template>

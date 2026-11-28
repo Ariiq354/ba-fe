@@ -1,17 +1,22 @@
 <script setup lang="ts">
 import type { DashboardResponse } from "./model";
 import { useApi } from "~/composables/fetch";
-import { formatRupiah } from "~/utils/format";
+import { formatRupiah, formatSignedPercent } from "~/utils/format";
 
-const { data, status, error, refresh } = useApi<DashboardResponse>("/api/v1/dashboard");
+const { data, status, error, refresh } = useApi<DashboardResponse>("/api/v1/dashboard", {
+  key: "dashboard-summary",
+});
 const loading = computed(() => !data.value && status.value === "pending");
 
-const percentFormatter = new Intl.NumberFormat("id-ID", {
-  style: "percent",
-  maximumFractionDigits: 2,
-  signDisplay: "exceptZero",
+const tahunLaba = computed(() => data.value?.labaBerjalan.periodeMulai.slice(0, 4) ?? "");
+const tahunPembiayaan = computed(
+  () => data.value?.pembiayaanBerjalan.periodeMulai.slice(0, 4) ?? "",
+);
+const periodePembiayaan = computed(() => {
+  const grafik = data.value?.grafikPembiayaanTahunan;
+  if (!grafik) return "";
+  return `${grafik.periodeMulai.slice(0, 4)} - ${grafik.periodeSelesai.slice(0, 4)}`;
 });
-
 const grafikPembiayaan = computed(() =>
   (data.value?.grafikPembiayaanTahunan.data ?? []).map((row) => ({
     tahun: String(row.tahun),
@@ -49,10 +54,7 @@ const perubahan = computed(() => {
           ? "i-tabler-trending-down"
           : "i-tabler-minus",
     nominal: `${saham.perubahanNominal > 0 ? "+" : saham.perubahanNominal < 0 ? "−" : ""}${formatRupiah(Math.abs(saham.perubahanNominal))}`,
-    persen:
-      saham.perubahanPersen !== null
-        ? percentFormatter.format(saham.perubahanPersen / 100)
-        : undefined,
+    persen: saham.perubahanPersen !== null ? formatSignedPercent(saham.perubahanPersen) : undefined,
   };
 });
 </script>
@@ -61,6 +63,7 @@ const perubahan = computed(() => {
   <div class="min-w-0 space-y-6" :aria-busy="status === 'pending'">
     <UAlert
       v-if="error"
+      role="alert"
       title="Gagal Memuat Beranda"
       description="Data koperasi belum dapat dimuat."
       color="error"
@@ -72,7 +75,11 @@ const perubahan = computed(() => {
     />
 
     <template v-else-if="loading">
-      <div class="grid gap-6 sm:grid-cols-2 xl:grid-cols-3" aria-label="Memuat ringkasan koperasi">
+      <div
+        role="status"
+        aria-label="Memuat ringkasan koperasi"
+        class="grid gap-6 sm:grid-cols-2 xl:grid-cols-3"
+      >
         <UCard v-for="item in 3" :key="item">
           <USkeleton class="h-4 w-36" />
           <USkeleton class="mt-4 h-9 w-48 max-w-full" />
@@ -89,13 +96,15 @@ const perubahan = computed(() => {
       <div class="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
         <UCard class="min-w-0">
           <div class="flex items-center justify-between gap-3">
-            <h2 class="text-sm font-medium text-muted">
-              Laba Berjalan · {{ data.labaBerjalan.periodeMulai.slice(0, 4) }}
-            </h2>
-            <UIcon name="i-tabler-chart-histogram" class="size-5 shrink-0 text-primary" />
+            <h2 class="text-sm font-medium text-muted">Laba Berjalan · {{ tahunLaba }}</h2>
+            <UIcon
+              name="i-tabler-chart-histogram"
+              class="size-5 shrink-0 text-primary"
+              aria-hidden="true"
+            />
           </div>
           <p
-            class="mt-3 text-2xl font-semibold break-words tabular-nums sm:text-3xl"
+            class="mt-3 text-2xl font-semibold wrap-break-word tabular-nums sm:text-3xl"
             :class="data.labaBerjalan.total < 0 ? 'text-error' : 'text-highlighted'"
           >
             {{ formatRupiah(data.labaBerjalan.total) }}
@@ -105,12 +114,12 @@ const perubahan = computed(() => {
         <UCard class="min-w-0">
           <div class="flex items-center justify-between gap-3">
             <h2 class="text-sm font-medium text-muted">
-              Pembiayaan Berjalan · {{ data.pembiayaanBerjalan.periodeMulai.slice(0, 4) }}
+              Pembiayaan Berjalan · {{ tahunPembiayaan }}
             </h2>
-            <UIcon name="i-tabler-cash" class="size-5 shrink-0 text-primary" />
+            <UIcon name="i-tabler-cash" class="size-5 shrink-0 text-primary" aria-hidden="true" />
           </div>
           <p
-            class="mt-3 text-2xl font-semibold break-words text-highlighted tabular-nums sm:text-3xl"
+            class="mt-3 text-2xl font-semibold wrap-break-word text-highlighted tabular-nums sm:text-3xl"
           >
             {{ formatRupiah(data.pembiayaanBerjalan.total) }}
           </p>
@@ -125,15 +134,16 @@ const perubahan = computed(() => {
                 :color="perubahan.color"
                 :icon="perubahan.icon"
                 variant="subtle"
+                class="tabular-nums"
               >
                 {{ perubahan.nominal
                 }}<template v-if="perubahan.persen"> ({{ perubahan.persen }})</template>
               </UBadge>
             </div>
-            <UIcon name="i-tabler-coins" class="size-5 shrink-0 text-primary" />
+            <UIcon name="i-tabler-coins" class="size-5 shrink-0 text-primary" aria-hidden="true" />
           </div>
           <p
-            class="mt-3 text-2xl font-semibold break-words text-highlighted tabular-nums sm:text-3xl"
+            class="mt-3 text-2xl font-semibold wrap-break-word text-highlighted tabular-nums sm:text-3xl"
           >
             {{ data.hargaSaham.hargaJual !== null ? formatRupiah(data.hargaSaham.hargaJual) : "—" }}
           </p>
@@ -142,7 +152,7 @@ const perubahan = computed(() => {
 
       <UCard class="min-w-0">
         <h2 class="font-semibold text-highlighted">Laba Tahunan</h2>
-        <p v-if="periodeLaba" class="mt-1 text-sm text-muted">
+        <p v-if="periodeLaba" class="mt-1 text-sm text-muted tabular-nums">
           {{ periodeLaba }}
         </p>
         <div v-if="grafikLaba.length" class="mt-6 overflow-x-auto">
@@ -164,9 +174,8 @@ const perubahan = computed(() => {
 
       <UCard class="min-w-0">
         <h2 class="font-semibold text-highlighted">Pembiayaan Tahunan</h2>
-        <p class="mt-1 text-sm text-muted">
-          {{ data.grafikPembiayaanTahunan.periodeMulai.slice(0, 4) }} -
-          {{ data.grafikPembiayaanTahunan.periodeSelesai.slice(0, 4) }}
+        <p class="mt-1 text-sm text-muted tabular-nums">
+          {{ periodePembiayaan }}
         </p>
         <div v-if="grafikPembiayaan.length" class="mt-6 overflow-x-auto">
           <UChart

@@ -18,9 +18,12 @@ export function getPemindahbukuanOptions(canBuyback: boolean) {
     (option) => canBuyback || option.value !== "pembelian_kembali_saham",
   );
 }
-export const tipePemindahbukuanLabels = Object.fromEntries(
-  tipePemindahbukuanOptions.map((item) => [item.value, item.label]),
-);
+export const tipePemindahbukuanLabels: Record<TipePemindahbukuan, string> = {
+  tabungan_ke_tabungan: "Transfer Tabungan",
+  saham_ke_saham: "Transfer Saham",
+  tabungan_ke_saham: "Tabungan ke Saham",
+  pembelian_kembali_saham: "Pembelian Kembali Saham",
+};
 
 const commonFields = {
   idUserSumber: positiveIntSchema("Pilih anggota sumber"),
@@ -133,7 +136,7 @@ export function getPemindahbukuanSchema(balance?: SaldoSimpanan | null, price?: 
         data.jumlahSaham * price.hargaNominal,
         data.jumlahSaham * Math.abs(price.hargaJual - price.hargaNominal),
       ];
-      if (amounts.some((amount) => !Number.isSafeInteger(amount))) {
+      if (amounts.some((value) => !Number.isSafeInteger(value))) {
         ctx.addIssue({
           code: "custom",
           path: ["jumlahSaham"],
@@ -181,10 +184,11 @@ export function canCancelPemindahbukuan(
     Pemindahbukuan,
     "statusApproved" | "idUserSumber" | "createdBy" | "tipePemindahbukuan"
   >,
-  actorId: number,
+  actorId: number | undefined,
   accessibleSourceIds: number[],
   canBuyback: boolean,
 ) {
+  if (actorId === undefined) return false;
   if (transfer.tipePemindahbukuan === "pembelian_kembali_saham") {
     return (
       transfer.statusApproved === "pending" &&
@@ -211,6 +215,12 @@ export function getPemindahbukuanNominalLabel(tipe: TipePemindahbukuan) {
   return "Tabungan Digunakan";
 }
 
+export function getPemindahbukuanNominalPrefix(tipe: TipePemindahbukuan) {
+  if (tipe === "saham_ke_saham") return "Referensi: ";
+  if (tipe === "pembelian_kembali_saham") return "Pembayaran: ";
+  return "";
+}
+
 export function formatPemindahbukuanValue(
   transfer: Pick<Pemindahbukuan, "tipePemindahbukuan" | "nominal" | "jumlahSaham">,
 ) {
@@ -224,6 +234,7 @@ export const pemindahbukuanColumns: TableColumn<Pemindahbukuan>[] = [
   {
     accessorKey: "tanggalTransaksi",
     header: "Tanggal",
+    meta: { class: { td: "tabular-nums" } },
     cell: ({ row }) => formatDate(row.original.tanggalTransaksi),
   },
   {

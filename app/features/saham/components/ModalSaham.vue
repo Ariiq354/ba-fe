@@ -1,17 +1,20 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from "@nuxt/ui";
 import type { SahamSchema } from "../model";
+import InputRupiah from "~/components/input/InputRupiah.vue";
 import { apiFetch } from "~/composables/fetch";
-import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
-import { initSahamFormdata, sahamSchema } from "../model";
+import { runSafeRefresh, useToastError, useToastSuccess } from "~/composables/toast";
+import { extractErrorMessage } from "~/utils/error";
+import { sahamSchema } from "../model";
 import HargaSahamRealtime from "./HargaSahamRealtime.vue";
 
-const props = defineProps<{
+const { refresh } = defineProps<{
   refresh: () => Promise<void>;
 }>();
 const emit = defineEmits<{ close: [] }>();
-const state = reactive({ ...initSahamFormdata });
-const isLoading = ref(false);
+const formId = useId();
+const state = reactive<Partial<SahamSchema>>({ hargaJual: undefined });
+const isLoading = shallowRef(false);
 
 async function onSubmit(event: FormSubmitEvent<SahamSchema>) {
   if (isLoading.value) return;
@@ -33,7 +36,7 @@ async function onSubmit(event: FormSubmitEvent<SahamSchema>) {
 
   useToastSuccess("Harga Saham Berhasil Ditambahkan", "Harga terbaru siap digunakan.");
   emit("close");
-  await props.refresh();
+  await runSafeRefresh(refresh);
 }
 </script>
 
@@ -47,26 +50,15 @@ async function onSubmit(event: FormSubmitEvent<SahamSchema>) {
     <template #body>
       <HargaSahamRealtime class="mb-4 rounded-lg border border-default p-4" />
       <UForm
-        id="form-saham"
+        :id="formId"
         :schema="sahamSchema"
         :state="state"
         :disabled="isLoading"
         class="space-y-4"
         @submit="onSubmit"
       >
-        <UFormField label="Harga Jual per Saham (Rp)" name="hargaJual" required>
-          <UInputNumber
-            v-model="state.hargaJual"
-            :min="1"
-            :step="1"
-            :increment="false"
-            :decrement="false"
-            :format-options="{ style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }"
-            locale="id-ID"
-            placeholder="Rp 0"
-            disable-wheel-change
-            class="w-full"
-          />
+        <UFormField label="Harga Jual per Saham" name="hargaJual" required>
+          <InputRupiah v-model="state.hargaJual" />
         </UFormField>
       </UForm>
     </template>
@@ -75,7 +67,7 @@ async function onSubmit(event: FormSubmitEvent<SahamSchema>) {
         <UButton color="neutral" variant="ghost" :disabled="isLoading" @click="emit('close')">
           Batal
         </UButton>
-        <UButton type="submit" form="form-saham" icon="i-tabler-check" :loading="isLoading">
+        <UButton type="submit" :form="formId" icon="i-tabler-check" :loading="isLoading">
           Simpan
         </UButton>
       </div>

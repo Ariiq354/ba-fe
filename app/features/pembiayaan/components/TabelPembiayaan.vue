@@ -44,7 +44,7 @@ const page = defineModel<number>("page", { default: 1 });
     </template>
     <template #empty>
       <div class="py-8 text-center">
-        <UIcon name="i-tabler-file-invoice" class="mb-2 size-8 text-dimmed" />
+        <UIcon name="i-tabler-file-invoice" aria-hidden="true" class="mb-2 size-8 text-dimmed" />
         <p class="font-medium text-highlighted">Tidak ada pembiayaan</p>
         <p class="mt-1 text-sm text-muted">
           Coba kata kunci atau filter lain, atau ajukan pembiayaan baru.

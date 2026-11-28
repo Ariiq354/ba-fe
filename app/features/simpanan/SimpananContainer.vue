@@ -1,78 +1,90 @@
 <script setup lang="ts">
-import type { AnggotaOptionsResponse, JenisPengajuan } from "./model";
-import { useApi } from "~/composables/fetch";
+import type { JenisPengajuan } from "./model";
 import { openModal } from "~/composables/modal";
-import { PEMINDAHBUKUAN_PENDING_KEY } from "~/features/pemindahbukuan/data";
-import { authClient, can } from "~/utils/auth";
+import { useAnggotaOptions, useCurrentActor } from "~/composables/useActorAnggota";
+import { MONITORING_SIMPANAN_KEY } from "~/features/monitoring/model";
+import {
+  PEMINDAHBUKUAN_LIST_KEY,
+  PEMINDAHBUKUAN_PENDING_KEY,
+} from "~/features/pemindahbukuan/data";
+import { can } from "~/utils/auth";
 import DaftarMutasiSimpanan from "./components/DaftarMutasiSimpanan.vue";
 import ModalPembelianSaham from "./components/ModalPembelianSaham.vue";
 import ModalPenarikanTabungan from "./components/ModalPenarikanTabungan.vue";
 import ModalSetoranTabungan from "./components/ModalSetoranTabungan.vue";
 import RingkasanSaldo from "./components/RingkasanSaldo.vue";
-import { APPROVAL_SIMPANAN_PENDING_KEY } from "./data";
-import { getAnggotaOptions, pengajuanLabels } from "./model";
+import {
+  APPROVAL_SIMPANAN_PENDING_KEY,
+  getSaldoSimpananKey,
+  SIMPANAN_MUTASI_MEMBER_KEY,
+  SIMPANAN_MUTASI_MEMBERS_KEY,
+} from "./data";
+import { getAnggotaOptions, pengajuanJenisList, pengajuanLabels } from "./model";
 
-const session = authClient.useSession();
-const actorId = computed(() => Number(session.value.data?.user.id));
-const canSelectMember = computed(() => can(session.value.data?.user.role, "inputSimpanan", "view"));
-const selection = ref<number>();
+const { actorId, actorName, actorRole } = useCurrentActor();
+const canSelectMember = computed(() => can(actorRole.value, "inputSimpanan", "view"));
+const selection = shallowRef<number>();
+
 const {
   data: members,
   status: membersStatus,
   error: membersError,
   refresh: refreshMembers,
-} = useApi<AnggotaOptionsResponse>("/api/v1/pengguna/options", {
+} = useAnggotaOptions({
   enabled: canSelectMember,
-  watch: [canSelectMember],
 });
+
 const memberOptions = computed(() => [
-  { label: `${session.value.data?.user.name ?? "Saya"} (Saya)`, value: actorId.value },
+  ...(actorId.value !== undefined
+    ? [{ label: `${actorName.value} (Saya)`, value: actorId.value, disabled: false }]
+    : []),
   ...(canSelectMember.value
     ? getAnggotaOptions(members.value?.data ?? []).filter(
         (member) => member.value !== actorId.value,
       )
     : []),
 ]);
+
 const userId = computed({
   get: () => (canSelectMember.value ? (selection.value ?? actorId.value) : actorId.value),
-  set: (value: number) => {
+  set: (value: number | undefined) => {
     if (
       canSelectMember.value &&
-      memberOptions.value.some(
-        (member) => member.value === value && !("disabled" in member && member.disabled),
-      )
+      value !== undefined &&
+      memberOptions.value.some((member) => member.value === value && !member.disabled)
     ) {
       selection.value = value;
     }
   },
 });
+
 const selectedMember = computed(() =>
   members.value?.data.find((member) => member.id === userId.value),
 );
 const memberName = computed(() =>
-  userId.value === actorId.value
-    ? (session.value.data?.user.name ?? "Saya")
-    : (selectedMember.value?.name ?? ""),
+  userId.value === actorId.value ? actorName.value : (selectedMember.value?.name ?? ""),
 );
 const canManage = computed(
-  () => userId.value === actorId.value || !!selectedMember.value?.noAnggota?.trim(),
+  () =>
+    userId.value !== undefined &&
+    (userId.value === actorId.value || !!selectedMember.value?.noAnggota?.trim()),
 );
 
 watch([actorId, canSelectMember], () => {
   selection.value = undefined;
 });
-const saldo = useTemplateRef("saldo");
-const mutasi = useTemplateRef("mutasi");
 
-async function refreshSaldo() {
-  await saldo.value?.refresh();
-}
-
-async function refreshAfterCreate(result?: { paidFromTabungan: boolean }) {
-  const pendingKey = result?.paidFromTabungan
-    ? PEMINDAHBUKUAN_PENDING_KEY
-    : APPROVAL_SIMPANAN_PENDING_KEY;
-  await Promise.all([refreshSaldo(), mutasi.value?.refreshList(), refreshNuxtData(pendingKey)]);
+async function refreshAfterCreate(targetId: number, result?: { paidFromTabungan: boolean }) {
+  const keys = [
+    getSaldoSimpananKey(targetId),
+    SIMPANAN_MUTASI_MEMBER_KEY,
+    SIMPANAN_MUTASI_MEMBERS_KEY,
+    MONITORING_SIMPANAN_KEY,
+    ...(result?.paidFromTabungan
+      ? [PEMINDAHBUKUAN_PENDING_KEY, PEMINDAHBUKUAN_LIST_KEY]
+      : [APPROVAL_SIMPANAN_PENDING_KEY]),
+  ];
+  await refreshNuxtData(keys);
 }
 
 const pengajuanModals = {
@@ -82,19 +94,20 @@ const pengajuanModals = {
 };
 
 function openForm(jenis: JenisPengajuan) {
-  if (!canManage.value || !userId.value) return;
+  const currentUserId = userId.value;
+  if (!canManage.value || currentUserId === undefined) return;
   openModal(pengajuanModals[jenis], {
-    userId: userId.value,
+    userId: currentUserId,
     memberName: memberName.value,
-    refresh: refreshAfterCreate,
+    refresh: (result?: { paidFromTabungan: boolean }) => refreshAfterCreate(currentUserId, result),
   });
 }
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div class="min-w-0 space-y-6">
     <div>
-      <h1 class="text-2xl font-semibold text-highlighted">Simpanan</h1>
+      <h2 class="text-2xl font-semibold text-highlighted">Simpanan</h2>
       <p class="mt-1 text-sm text-muted">
         Lihat saldo, kepemilikan saham, dan riwayat simpanan, serta ajukan transaksi untuk anggota
         terpilih.
@@ -113,12 +126,12 @@ function openForm(jenis: JenisPengajuan) {
             placeholder="Cari nama atau nomor anggota..."
             :loading="membersStatus === 'pending'"
             :disabled="membersStatus !== 'success'"
-            aria-label="Pilih anggota simpanan"
             class="w-full"
           />
         </UFormField>
         <UAlert
           v-if="membersError"
+          role="alert"
           title="Gagal Memuat Pilihan Anggota"
           description="Simpanan Anda tetap dapat dilihat. Coba lagi untuk memilih anggota lain."
           color="error"
@@ -127,11 +140,11 @@ function openForm(jenis: JenisPengajuan) {
         />
       </div>
     </UCard>
-    <div v-if="userId" :key="userId" class="space-y-6">
-      <RingkasanSaldo ref="saldo" :user-id="userId" />
+    <div v-if="userId !== undefined" class="min-w-0 space-y-6">
+      <RingkasanSaldo :user-id="userId" />
       <div v-if="canManage" class="flex flex-wrap justify-end gap-3">
         <UButton
-          v-for="jenis in ['tabungan', 'saham', 'penarikan'] as const"
+          v-for="jenis in pengajuanJenisList"
           :key="jenis"
           :icon="pengajuanLabels[jenis].icon"
           @click="openForm(jenis)"
@@ -139,7 +152,7 @@ function openForm(jenis: JenisPengajuan) {
           {{ pengajuanLabels[jenis].title }}
         </UButton>
       </div>
-      <DaftarMutasiSimpanan ref="mutasi" scope="member" :user-id="userId" @changed="refreshSaldo" />
+      <DaftarMutasiSimpanan scope="member" :user-id="userId" />
     </div>
     <USkeleton v-else class="h-40 w-full" />
   </div>

@@ -1,8 +1,9 @@
-<script lang="ts" setup>
+<script setup lang="ts">
 import { apiFetch } from "~/composables/fetch";
-import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
+import { runSafeRefresh, useToastError, useToastSuccess } from "~/composables/toast";
+import { extractErrorMessage } from "~/utils/error";
 
-const props = defineProps<{
+const { path, body, refresh, title, description } = defineProps<{
   path: string;
   body: object;
   refresh: () => Promise<void>;
@@ -10,66 +11,66 @@ const props = defineProps<{
   description: string;
 }>();
 
-const emit = defineEmits(["close"]);
+const emit = defineEmits<{ close: [confirmed?: boolean] }>();
 
-const loading = ref(false);
-async function onClick() {
+const loading = shallowRef(false);
+
+async function onConfirm() {
+  if (loading.value) return;
   loading.value = true;
   try {
-    await apiFetch(props.path, {
+    await apiFetch(path, {
       method: "DELETE",
-      body: props.body,
+      body,
     });
-    useToastSuccess("Berhasil Hapus Data", "Data yang dipilih telah dihapus.");
-    await props.refresh();
-    emit("close", false);
   } catch (error) {
     useToastError(
       "Gagal Memproses",
       extractErrorMessage(error, "Terjadi kesalahan dalam memproses data."),
     );
-  } finally {
     loading.value = false;
+    return;
   }
+
+  useToastSuccess("Berhasil Hapus Data", "Data yang dipilih telah dihapus.");
+  emit("close", true);
+  await runSafeRefresh(refresh);
 }
 </script>
 
 <template>
   <UModal
-    :close="{ onClick: () => emit('close', false) }"
-    :ui="{ body: 'sm:max-w-lg' }"
     :title="title"
+    :dismissible="!loading"
+    :close="loading ? false : { onClick: () => emit('close', false) }"
+    :ui="{ body: 'sm:max-w-lg' }"
   >
     <template #body>
-      <div class="space-y-5">
-        <div class="flex items-center gap-4 text-sm text-gray-700 dark:text-gray-200">
-          <UIcon name="i-tabler-alert-triangle" size="36" class="shrink-0 text-red-500" />
-          <div>
-            {{ description }}
-          </div>
-        </div>
+      <div class="flex items-center gap-4 text-sm text-toned">
+        <UIcon
+          name="i-tabler-alert-triangle"
+          size="36"
+          class="shrink-0 text-error"
+          aria-hidden="true"
+        />
+        <p>{{ description }}</p>
       </div>
     </template>
     <template #footer>
-      <UButton
-        icon="i-tabler-x"
-        :disabled="loading"
-        class="text-base"
-        variant="ghost"
-        color="neutral"
-        @click="emit('close')"
-      >
-        Batal
-      </UButton>
-      <UButton
-        icon="i-tabler-check"
-        :loading="loading"
-        color="error"
-        class="text-base"
-        @click="onClick"
-      >
-        Hapus
-      </UButton>
+      <div class="flex w-full justify-end gap-2">
+        <UButton
+          icon="i-tabler-x"
+          :disabled="loading"
+          variant="ghost"
+          color="neutral"
+          @click="emit('close', false)"
+        >
+          Batal
+        </UButton>
+        <UButton icon="i-tabler-check" :loading="loading" color="error" @click="onConfirm">
+          Hapus
+        </UButton>
+      </div>
     </template>
   </UModal>
 </template>

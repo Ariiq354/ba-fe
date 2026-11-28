@@ -5,26 +5,40 @@ import { statusMutasiLabels } from "~/features/simpanan/model";
 import { formatDate, formatTimestamp } from "~/utils/date";
 import { formatRupiah } from "~/utils/format";
 
-const props = defineProps<{ angsuran: Angsuran }>();
+const { angsuran } = defineProps<{ angsuran: Angsuran }>();
 const emit = defineEmits<{ close: [] }>();
-const details = computed(() => {
-  const item = props.angsuran;
-  return [
-    { label: "Anggota", value: item.memberName },
-    { label: "Pembiayaan", value: item.kodePembiayaan },
-    { label: "Tanggal", value: formatDate(item.tanggalTransaksi) },
-    { label: "Status", value: statusMutasiLabels[item.statusApproved].label },
-    { label: "Nominal Pembayaran", value: formatRupiah(item.jumlahPembayaran) },
-    { label: "Metode Pembayaran", value: item.metodePembayaran },
-    { label: "Diajukan Oleh", value: item.creatorName },
-    { label: "Waktu Pengajuan", value: formatTimestamp(item.createdAt) },
-    { label: "Diproses Oleh", value: item.approverName || "—" },
-    {
-      label: "Waktu Diproses",
-      value: item.approvedAt ? formatTimestamp(item.approvedAt) : "—",
-    },
-  ];
-});
+
+const details = computed(() => [
+  { label: "Anggota", value: angsuran.memberName },
+  { label: "Pembiayaan", value: angsuran.kodePembiayaan },
+  {
+    label: "Tanggal",
+    value: formatDate(angsuran.tanggalTransaksi),
+    datetime: angsuran.tanggalTransaksi,
+    tabular: true,
+  },
+  { label: "Status", value: statusMutasiLabels[angsuran.statusApproved].label },
+  {
+    label: "Nominal Pembayaran",
+    value: formatRupiah(angsuran.jumlahPembayaran),
+    tabular: true,
+  },
+  { label: "Metode Pembayaran", value: angsuran.metodePembayaran },
+  { label: "Diajukan Oleh", value: angsuran.creatorName },
+  {
+    label: "Waktu Pengajuan",
+    value: formatTimestamp(angsuran.createdAt),
+    datetime: angsuran.createdAt,
+    tabular: true,
+  },
+  { label: "Diproses Oleh", value: angsuran.approverName || "—" },
+  {
+    label: "Waktu Diproses",
+    value: angsuran.approvedAt ? formatTimestamp(angsuran.approvedAt) : "—",
+    datetime: angsuran.approvedAt ?? undefined,
+    tabular: true,
+  },
+]);
 </script>
 
 <template>
@@ -39,7 +53,10 @@ const details = computed(() => {
         <dl class="grid gap-4 sm:grid-cols-2">
           <div v-for="detail in details" :key="detail.label">
             <dt class="text-sm text-muted">{{ detail.label }}</dt>
-            <dd class="font-medium">{{ detail.value }}</dd>
+            <dd class="font-medium" :class="{ 'tabular-nums': detail.tabular }">
+              <time v-if="detail.datetime" :datetime="detail.datetime">{{ detail.value }}</time>
+              <template v-else>{{ detail.value }}</template>
+            </dd>
           </div>
           <div class="sm:col-span-2">
             <dt class="text-sm text-muted">Keterangan</dt>

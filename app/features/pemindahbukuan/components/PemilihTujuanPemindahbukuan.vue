@@ -1,42 +1,43 @@
 <script setup lang="ts">
 import type { TipePemindahbukuan } from "../model";
-import type { AnggotaOptionsResponse, AnggotaSimpanan } from "~/features/simpanan/model";
-import { useApi } from "~/composables/fetch";
+import type { AnggotaSimpanan } from "~/features/simpanan/model";
+import { useAnggotaOptions } from "~/composables/useActorAnggota";
 import { getAnggotaOptions } from "~/features/simpanan/model";
 
-const props = defineProps<{
+const { source, tipe, disabled } = defineProps<{
   source?: AnggotaSimpanan;
   tipe: TipePemindahbukuan;
   disabled: boolean;
 }>();
+
 const selectedMember = defineModel<AnggotaSimpanan>();
-const conversion = computed(() => props.tipe === "tabungan_ke_saham");
+const conversion = computed(() => tipe === "tabungan_ke_saham");
 const destinationEnabled = computed(() => !conversion.value);
+
 const {
   data: destinations,
   status: destinationStatus,
   error: destinationError,
   refresh: refreshDestinations,
-} = useApi<AnggotaOptionsResponse>("/api/v1/pengguna/options", {
-  query: { all: true },
+} = useAnggotaOptions({
+  all: true,
   enabled: destinationEnabled,
-  watch: [destinationEnabled],
 });
+
 const selectedId = computed({
   get: () => selectedMember.value?.id,
   set: (id: number | undefined) => {
-    if (props.disabled || conversion.value) return;
+    if (disabled || conversion.value) return;
     selectedMember.value = destinations.value?.data.find(
-      (member) => member.id === id && member.id !== props.source?.id && member.noAnggota?.trim(),
+      (member) => member.id === id && member.id !== source?.id && member.noAnggota?.trim(),
     );
   },
 });
+
 const destinationOptions = computed(() => {
   const members = new Map((destinations.value?.data ?? []).map((member) => [member.id, member]));
   if (selectedMember.value) members.set(selectedMember.value.id, selectedMember.value);
-  return getAnggotaOptions(
-    [...members.values()].filter((member) => member.id !== props.source?.id),
-  );
+  return getAnggotaOptions([...members.values()].filter((member) => member.id !== source?.id));
 });
 </script>
 
@@ -72,6 +73,7 @@ const destinationOptions = computed(() => {
       </UFormField>
       <UAlert
         v-if="destinationError"
+        role="alert"
         title="Gagal Memuat Anggota Tujuan"
         color="error"
         variant="subtle"

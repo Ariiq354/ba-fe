@@ -13,7 +13,6 @@ defineProps<{
   disabled?: boolean;
 }>();
 
-const nuxtApp = useNuxtApp();
 const { data, status } = useApi("/api/v1/kelompok/options", {
   key: "kelompok-options",
   transform: (data: Kelompok) =>
@@ -21,8 +20,9 @@ const { data, status } = useApi("/api/v1/kelompok/options", {
       label: `${item.kodeKelompok} - ${item.namaKelompok}`,
       value: item.id,
     })),
-  getCachedData: (key) => {
-    return nuxtApp.payload.data[key] || nuxtApp.static.data[key];
+  getCachedData: (key, nuxtApp, ctx) => {
+    if (ctx.cause === "refresh:manual" || ctx.cause === "refresh:hook") return undefined;
+    return nuxtApp.payload.data[key] ?? nuxtApp.static.data[key];
   },
 });
 

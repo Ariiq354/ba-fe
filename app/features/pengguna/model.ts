@@ -2,38 +2,77 @@ import type { TableColumn } from "@nuxt/ui";
 import { z } from "zod";
 import { formatIsoDate } from "~/utils/date";
 
+export const PENGGUNA_LIST_KEY = "pengguna-list";
+export const PENGGUNA_PROFILE_KEY = "pengguna-profile";
+
 export const rolePenggunaSchema = z.enum(["admin", "user", "pj"]);
 
-export const penggunaSchema = z.object({
-  id: z.number().int().positive(),
-  name: z.string(),
-  username: z.string().nullable(),
-  image: z.string(),
-  noHp: z.string(),
-  role: z.string().nullable(),
-  banned: z.boolean().nullable(),
-  banReason: z.string().nullable(),
-  namaKelompok: z.string(),
-  kodeKelompok: z.string(),
-  noAnggota: z.string().nullable(),
-  createdAt: z.iso.datetime(),
-});
-
-export const penggunaResponseSchema = z.object({
-  total: z.number().int().nonnegative(),
-  data: z.array(penggunaSchema),
-});
-
-export const statusFilterSchema = z.enum(["all", "pending", "verified"]);
-export const verifikasiPenggunaResponseSchema = z.object({
-  noAnggota: z.string().min(1),
-});
-
-export type Pengguna = z.output<typeof penggunaSchema>;
 export type RolePengguna = z.output<typeof rolePenggunaSchema>;
-export type PenggunaResponse = z.output<typeof penggunaResponseSchema>;
-export type StatusPenggunaFilter = z.output<typeof statusFilterSchema>;
-export type VerifikasiPenggunaResponse = z.output<typeof verifikasiPenggunaResponseSchema>;
+export type StatusPenggunaFilter = "all" | "pending" | "verified";
+
+export interface Pengguna {
+  id: number;
+  name: string;
+  username: string | null;
+  image: string;
+  noHp: string;
+  role: string | null;
+  banned: boolean | null;
+  banReason: string | null;
+  namaKelompok: string;
+  kodeKelompok: string;
+  noAnggota: string | null;
+  createdAt: string;
+}
+
+export interface PenggunaResponse {
+  total: number;
+  data: Pengguna[];
+}
+
+export interface VerifikasiPenggunaResponse {
+  noAnggota: string;
+}
+
+export interface UserProfile {
+  name: string;
+  image: string | null;
+  noHp: string | null;
+  nik: string | null;
+  namaBank: string | null;
+  noRekening: string | null;
+  pemilikRekening: string | null;
+  jalan: string | null;
+  idProvinsi: string | null;
+  idKabupatenKota: string | null;
+  idKecamatan: string | null;
+  idDesaKelurahan: string | null;
+}
+
+export const profileSchema = z.object({
+  avatar: z
+    .file()
+    .max(5 * 1024 * 1024, "Ukuran foto profil maksimal 5MB")
+    .mime(
+      ["image/png", "image/jpeg", "image/jpg", "image/webp"],
+      "Format foto profil harus PNG, JPEG, JPG, atau WebP",
+    )
+    .nullish(),
+  avatarUrl: z.string().optional(),
+  name: z.string().trim().min(1, "Nama wajib diisi"),
+  noHp: z.string().trim().optional(),
+  nik: z.string().trim().optional(),
+  namaBank: z.string().trim().optional(),
+  noRekening: z.string().trim().optional(),
+  pemilikRekening: z.string().trim().optional(),
+  jalan: z.string().trim().optional(),
+  idProvinsi: z.string().optional(),
+  idKabupatenKota: z.string().optional(),
+  idKecamatan: z.string().optional(),
+  idDesaKelurahan: z.string().optional(),
+});
+
+export type ProfileForm = z.output<typeof profileSchema>;
 
 export const statusFilterOptions = [
   { label: "Semua status", value: "all" },
@@ -83,6 +122,7 @@ export const penggunaColumns: TableColumn<Pengguna>[] = [
   {
     accessorKey: "noAnggota",
     header: "Nomor Anggota",
+    meta: { class: { td: "tabular-nums" } },
     cell: ({ row }) => row.original.noAnggota || "—",
   },
   { id: "kelompok", header: "Kelompok" },
@@ -91,6 +131,7 @@ export const penggunaColumns: TableColumn<Pengguna>[] = [
   {
     accessorKey: "createdAt",
     header: "Tanggal Daftar",
+    meta: { class: { td: "tabular-nums" } },
     cell: ({ row }) => formatIsoDate(row.original.createdAt),
   },
   { id: "pengelolaan", header: "Aksi" },

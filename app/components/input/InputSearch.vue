@@ -1,8 +1,6 @@
 <script setup lang="ts">
-import { useDebounceFn } from "#imports";
-
 const searchModel = defineModel<string>({ default: "" });
-const inputValue = ref(searchModel.value);
+const inputValue = shallowRef(searchModel.value);
 
 const updateDebounced = useDebounceFn((value: string) => {
   searchModel.value = value;
@@ -23,6 +21,11 @@ function onUpdate(value: string) {
 
 <template>
   <UInput
+    type="search"
+    enterkeyhint="search"
+    autocorrect="off"
+    autocapitalize="none"
+    spellcheck="false"
     :model-value="inputValue"
     class="flex-5"
     leading-icon="i-tabler-search"

@@ -2,13 +2,11 @@
 import type { NavigationMenuItem } from "@nuxt/ui";
 
 definePageMeta({
-  layout: {
-    name: "dashboard",
-  },
+  layout: "dashboard",
 });
 
 useHead({
-  title: "Jurnal Transaksi · Berkah Amanah",
+  title: "Jurnal Transaksi",
 });
 
 const links: NavigationMenuItem[] = [
@@ -43,7 +41,9 @@ const links: NavigationMenuItem[] = [
       </UDashboardToolbar>
     </template>
     <template #body>
-      <NuxtPage />
+      <main id="main-content" tabindex="-1" class="min-w-0">
+        <NuxtPage />
+      </main>
     </template>
   </UDashboardPanel>
 </template>

@@ -4,7 +4,7 @@ import MonitoringSimpananContainer from "~/features/monitoring/MonitoringSimpana
 definePageMeta({
   layout: { name: "default", props: { title: "Monitoring Simpanan" } },
 });
-useHead({ title: "Monitoring Simpanan · Berkah Amanah" });
+useHead({ title: "Monitoring Simpanan" });
 </script>
 
 <template>

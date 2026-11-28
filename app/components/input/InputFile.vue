@@ -22,7 +22,9 @@ const file = defineModel<File | undefined | null>("file", {
     <NuxtImg
       :src="getImageUrl(foto)"
       :alt="label || 'Pratinjau foto'"
-      class="ring-1 ring-muted rounded-lg object-cover object-center aspect-square w-40"
+      width="160"
+      height="160"
+      class="aspect-square w-40 rounded-lg object-cover object-center ring-1 ring-muted"
     />
     <UButton
       v-if="!disabled"
@@ -31,11 +33,7 @@ const file = defineModel<File | undefined | null>("file", {
       aria-label="Hapus foto"
       :ui="{ leadingIcon: 'size-4' }"
       class="absolute -inset-e-1.5 -top-1.5 rounded-full p-1 opacity-100 shadow-sm transition-opacity focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
-      @click="
-        () => {
-          foto = undefined;
-        }
-      "
+      @click="foto = undefined"
     />
   </div>
   <UFileUpload

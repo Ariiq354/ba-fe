@@ -1,5 +1,12 @@
 <div class="spa-loader" role="status" aria-label="Memuat aplikasi">
-  <img class="spa-loader-logo" src="/logo.webp" alt="" width="200" height="200" />
+  <img
+    class="spa-loader-logo"
+    src="/logo.webp"
+    alt=""
+    width="200"
+    height="200"
+    fetchpriority="high"
+  />
 </div>
 <style>
   .spa-loader {
@@ -13,22 +20,19 @@
   .spa-loader-logo {
     max-width: 100%;
     height: auto;
-    animation: spa-loader-pulse 1.3s ease-in-out infinite;
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: spa-loader-pulse 1.3s ease-in-out infinite;
+    }
   }
 
   @keyframes spa-loader-pulse {
     0%,
     100% {
-      transform: scale(0.85);
+      scale: 0.85;
     }
     50% {
-      transform: scale(1);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .spa-loader-logo {
-      animation: none;
+      scale: 1;
     }
   }
 </style>

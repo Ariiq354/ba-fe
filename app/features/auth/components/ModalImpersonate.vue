@@ -1,17 +1,21 @@
 <script setup lang="ts">
-import type { AnggotaOptionsResponse } from "~/features/simpanan/model";
-import { useApi } from "~/composables/fetch";
-import { extractErrorMessage, useToastError } from "~/composables/toast";
+import { useToastError } from "~/composables/toast";
+import { useAnggotaOptions, useCurrentActor } from "~/composables/useActorAnggota";
 import { authClient } from "~/utils/auth";
+import { extractErrorMessage } from "~/utils/error";
 
 const emit = defineEmits<{ close: [] }>();
-const session = authClient.useSession();
-const isLoading = ref(false);
-const selectedId = ref<number>();
-const { data, status, error, refresh } = useApi<AnggotaOptionsResponse>("/api/v1/pengguna/options");
+const formId = useId();
+const { actorId } = useCurrentActor();
+const isLoading = shallowRef(false);
+const state = reactive({
+  userId: undefined as number | undefined,
+});
+
+const { data, status, error, refresh } = useAnggotaOptions();
 const options = computed(() =>
   (data.value?.data ?? [])
-    .filter((user) => String(user.id) !== String(session.value.data?.user.id))
+    .filter((user) => user.id !== actorId.value)
     .map((user) => ({
       value: user.id,
       label: user.name,
@@ -20,14 +24,19 @@ const options = computed(() =>
 );
 
 async function onSubmit() {
-  if (isLoading.value || !selectedId.value || status.value !== "success") return;
+  if (isLoading.value || !state.userId || status.value !== "success") return;
   isLoading.value = true;
   try {
-    const { error } = await authClient.admin.impersonateUser({ userId: String(selectedId.value) });
-    if (error) throw new Error(error.message || "Gagal melakukan impersonate.");
+    const { error: impersonateError } = await authClient.admin.impersonateUser({
+      userId: String(state.userId),
+    });
+    if (impersonateError) {
+      throw new Error(impersonateError.message || "Gagal melakukan impersonate.");
+    }
     await navigateTo("/dashboard", { external: true, replace: true });
-  } catch (error) {
-    useToastError("Impersonate Gagal", extractErrorMessage(error, "Silakan coba lagi."));
+  } catch (err) {
+    useToastError("Impersonate Gagal", extractErrorMessage(err, "Silakan coba lagi."));
+  } finally {
     isLoading.value = false;
   }
 }
@@ -40,10 +49,10 @@ async function onSubmit() {
     :close="isLoading ? false : { onClick: () => emit('close') }"
   >
     <template #body>
-      <form id="form-impersonate" class="space-y-4" @submit.prevent="onSubmit">
-        <UFormField label="Pengguna" required>
+      <UForm :id="formId" :state="state" :disabled="isLoading" class="space-y-4" @submit="onSubmit">
+        <UFormField label="Pengguna" name="userId" required>
           <USelectMenu
-            v-model="selectedId"
+            v-model="state.userId"
             :items="options"
             value-key="value"
             :filter-fields="['label', 'description']"
@@ -51,7 +60,6 @@ async function onSubmit() {
             :loading="status === 'pending'"
             :disabled="isLoading || status !== 'success'"
             placeholder="Pilih pengguna"
-            aria-label="Pilih pengguna untuk impersonate"
             virtualize
             class="w-full"
           >
@@ -60,24 +68,25 @@ async function onSubmit() {
         </UFormField>
         <UAlert
           v-if="error"
+          role="alert"
           title="Gagal Memuat Pengguna"
           color="error"
           variant="subtle"
           :actions="[{ label: 'Coba lagi', color: 'error', onClick: () => refresh() }]"
         />
-      </form>
+      </UForm>
     </template>
     <template #footer>
-      <div class="flex w-full justify-end gap-3">
-        <UButton color="neutral" variant="outline" :disabled="isLoading" @click="emit('close')">
+      <div class="flex w-full justify-end gap-2">
+        <UButton color="neutral" variant="ghost" :disabled="isLoading" @click="emit('close')">
           Batal
         </UButton>
         <UButton
           type="submit"
-          form="form-impersonate"
+          :form="formId"
           icon="i-tabler-user-share"
           :loading="isLoading"
-          :disabled="!selectedId || status !== 'success'"
+          :disabled="!state.userId || status !== 'success'"
         >
           Masuk
         </UButton>

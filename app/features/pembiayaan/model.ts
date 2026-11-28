@@ -6,19 +6,27 @@ import { formatDate } from "~/utils/date";
 import { formatRupiah } from "~/utils/format";
 import { positiveIntSchema } from "~/utils/validation";
 
+const customMarginSchema = z
+  .number("Margin wajib diisi")
+  .int("Margin harus berupa bilangan bulat")
+  .min(0, "Margin tidak boleh negatif")
+  .max(99_999, "Margin maksimal 99.999% per tahun");
+
 export const pembiayaanSchema = z.object({
   userId: positiveIntSchema("Pilih anggota"),
   jumlahPokok: positiveIntSchema("Jumlah pokok wajib diisi"),
   jangkaWaktuBulan: positiveIntSchema("Jangka waktu wajib diisi"),
   tujuan: z.string().trim().min(1, "Tujuan pembiayaan wajib diisi"),
   metodePembayaran: z.enum(paymentMethods, "Pilih metode pencairan"),
-  persenMarginTahun: z
-    .number()
-    .int("Margin harus berupa bilangan bulat")
-    .min(0, "Margin tidak boleh negatif")
-    .max(99_999, "Margin maksimal 99.999% per tahun")
-    .optional(),
+  persenMarginTahun: customMarginSchema.optional(),
 });
+
+export function getPembiayaanSchema(requireCustomMargin: boolean) {
+  return requireCustomMargin
+    ? pembiayaanSchema.extend({ persenMarginTahun: customMarginSchema })
+    : pembiayaanSchema;
+}
+
 export type PengajuanPembiayaan = z.output<typeof pembiayaanSchema>;
 export interface SimulasiMarginResponse {
   persenMarginTahun?: number;
@@ -89,10 +97,12 @@ export function canProcessPembiayaan(
 // Rows must come from the backend's access-scoped pembiayaan list.
 export function canCancelPembiayaan(
   item: Pick<Pembiayaan, "statusApproved" | "statusTransfer" | "userId" | "createdBy">,
-  actorId: number,
+  actorId: number | undefined,
 ) {
   return (
-    canProcessPembiayaan(item, "cancel") && (item.userId === actorId || item.createdBy === actorId)
+    actorId !== undefined &&
+    canProcessPembiayaan(item, "cancel") &&
+    (item.userId === actorId || item.createdBy === actorId)
   );
 }
 
@@ -101,6 +111,7 @@ export const pembiayaanColumns: TableColumn<Pembiayaan>[] = [
   {
     accessorKey: "tanggalPengajuan",
     header: "Tanggal Pengajuan",
+    meta: { class: { td: "tabular-nums" } },
     cell: ({ row }) => formatDate(row.original.tanggalPengajuan),
   },
   { accessorKey: "memberName", header: "Anggota" },
@@ -119,6 +130,7 @@ export const pembiayaanColumns: TableColumn<Pembiayaan>[] = [
   {
     accessorKey: "jangkaWaktuBulan",
     header: "Jangka Waktu",
+    meta: { class: { td: "tabular-nums" } },
     cell: ({ row }) => `${row.original.jangkaWaktuBulan} bulan`,
   },
   { accessorKey: "metodePembayaran", header: "Pencairan" },

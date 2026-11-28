@@ -2,17 +2,18 @@
 import type { DropdownMenuItem } from "@nuxt/ui";
 import { getImageUrl } from "~/composables/fetch";
 import { openModal } from "~/composables/modal";
-import { extractErrorMessage, useToastError } from "~/composables/toast";
+import { useToastError } from "~/composables/toast";
 import ModalChangePassword from "~/features/auth/components/ModalChangePassword.vue";
 import ModalImpersonate from "~/features/auth/components/ModalImpersonate.vue";
 import ModalChangeProfile from "~/features/pengguna/components/ModalChangeProfile.vue";
 import { authClient, clearSessionCache, hasRole } from "~/utils/auth";
+import { extractErrorMessage } from "~/utils/error";
 import DashboardNavigationMenu from "./DashboardNavigationMenu.vue";
 
 const session = authClient.useSession();
 const isImpersonating = computed(() => !!session.value.data?.session.impersonatedBy);
-const isReturning = ref(false);
-const isSigningOut = ref(false);
+const isReturning = shallowRef(false);
+const isSigningOut = shallowRef(false);
 const isBusy = computed(() => isReturning.value || isSigningOut.value);
 
 async function stopImpersonating() {
@@ -117,7 +118,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
   >
     <template #header>
       <div class="flex h-14 w-full items-center gap-2 overflow-hidden px-3 py-2 text-left text-sm">
-        <NuxtImg src="/logo.webp" alt="Berkah Amanah" class="size-8" />
+        <NuxtImg src="/logo.webp" alt="" width="32" height="32" class="size-8" />
 
         <div class="grid flex-1 text-left text-sm leading-tight">
           <span class="truncate font-medium">Berkah Amanah</span>

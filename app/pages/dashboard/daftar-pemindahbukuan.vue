@@ -4,7 +4,7 @@ import MutasiPemindahbukuanContainer from "~/features/pemindahbukuan/MutasiPemin
 definePageMeta({
   layout: { name: "default", props: { title: "Daftar Pemindahbukuan" } },
 });
-useHead({ title: "Daftar Pemindahbukuan · Berkah Amanah" });
+useHead({ title: "Daftar Pemindahbukuan" });
 </script>
 
 <template>

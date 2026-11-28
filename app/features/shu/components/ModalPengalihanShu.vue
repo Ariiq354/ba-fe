@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import type { ReferensiShu } from "../model";
 import { apiFetch } from "~/composables/fetch";
-import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
+import { runSafeRefresh, useToastError, useToastSuccess } from "~/composables/toast";
+import { extractErrorMessage } from "~/utils/error";
+import { isConflictError, SHU_LIST_KEY } from "../model";
 
-const props = defineProps<{ referensi: ReferensiShu; refresh: () => Promise<void> }>();
+const { referensi, refresh } = defineProps<{
+  referensi: ReferensiShu;
+  refresh: () => Promise<void>;
+}>();
 const emit = defineEmits<{ close: [] }>();
-const isLoading = ref(false);
-const canTransfer = computed(
-  () => props.referensi.sudahDibagikan && !props.referensi.sudahDialihkan,
-);
+const isLoading = shallowRef(false);
+const canTransfer = computed(() => referensi.sudahDibagikan && !referensi.sudahDialihkan);
 
 async function onConfirm() {
   if (isLoading.value || !canTransfer.value) return;
@@ -16,18 +19,16 @@ async function onConfirm() {
   try {
     await apiFetch("/api/v1/shu/pengalihan", {
       method: "POST",
-      body: { tahun: props.referensi.tahun },
+      body: { tahun: referensi.tahun },
     });
   } catch (error) {
     useToastError(
       "Gagal Mengalihkan SHU",
       extractErrorMessage(error, "SHU gagal dialihkan. Silakan coba lagi."),
     );
-    const statusCode =
-      error && typeof error === "object" && "statusCode" in error ? Number(error.statusCode) : 0;
-    if (statusCode === 409) {
+    if (isConflictError(error)) {
       emit("close");
-      await Promise.allSettled([props.refresh()]);
+      await runSafeRefresh(refresh);
       return;
     }
     isLoading.value = false;
@@ -35,10 +36,11 @@ async function onConfirm() {
   }
   useToastSuccess(
     "SHU Berhasil Dialihkan",
-    `SHU ${props.referensi.tahun} telah masuk ke tabungan anggota.`,
+    `SHU ${referensi.tahun} telah masuk ke tabungan anggota.`,
   );
+  clearNuxtData((key) => key === SHU_LIST_KEY || key.startsWith("simpanan-saldo-"));
   emit("close");
-  await props.refresh();
+  await runSafeRefresh(refresh);
 }
 </script>
 
@@ -53,8 +55,8 @@ async function onConfirm() {
       <p>Alihkan SHU {{ referensi.tahun }} seluruh anggota ke tabungan?</p>
     </template>
     <template #footer>
-      <div class="flex w-full justify-end gap-3">
-        <UButton color="neutral" variant="outline" :disabled="isLoading" @click="emit('close')">
+      <div class="flex w-full justify-end gap-2">
+        <UButton color="neutral" variant="ghost" :disabled="isLoading" @click="emit('close')">
           Batal
         </UButton>
         <UButton :loading="isLoading" :disabled="!canTransfer" @click="onConfirm">

@@ -1,38 +1,54 @@
-const jakartaDateFormatter = new Intl.DateTimeFormat("en-US", {
-  timeZone: "Asia/Jakarta",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
+const JAKARTA_TIME_ZONE = "Asia/Jakarta";
 
-const dateFormatter = new Intl.DateTimeFormat("id-ID", {
-  dateStyle: "medium",
-});
+let plainDateFormatter: Intl.DateTimeFormat | undefined;
+let jakartaDateFormatter: Intl.DateTimeFormat | undefined;
+let jakartaTimestampFormatter: Intl.DateTimeFormat | undefined;
 
-const timestampFormatter = new Intl.DateTimeFormat("id-ID", {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
+function getPlainDateFormatter() {
+  return (plainDateFormatter ??= new Intl.DateTimeFormat("id-ID", {
+    dateStyle: "medium",
+  }));
+}
+
+function getJakartaDateFormatter() {
+  return (jakartaDateFormatter ??= new Intl.DateTimeFormat("id-ID", {
+    timeZone: JAKARTA_TIME_ZONE,
+    dateStyle: "medium",
+  }));
+}
+
+function getJakartaTimestampFormatter() {
+  return (jakartaTimestampFormatter ??= new Intl.DateTimeFormat("id-ID", {
+    timeZone: JAKARTA_TIME_ZONE,
+    dateStyle: "medium",
+    timeStyle: "short",
+  }));
+}
+
+function parseInstant(value: string): Temporal.Instant {
+  try {
+    return Temporal.Instant.from(value);
+  } catch {
+    return Temporal.Instant.fromEpochMilliseconds(Date.parse(value));
+  }
+}
 
 export function getJakartaDate() {
-  const parts = jakartaDateFormatter.formatToParts(new Date());
-  const get = (type: Intl.DateTimeFormatPartTypes) =>
-    parts.find((part) => part.type === type)?.value;
-  return `${get("year")}-${get("month")}-${get("day")}`;
+  return Temporal.Now.plainDateISO(JAKARTA_TIME_ZONE).toString();
 }
 
 export function getJakartaYear() {
-  return Number(getJakartaDate().slice(0, 4));
+  return Temporal.Now.plainDateISO(JAKARTA_TIME_ZONE).year;
 }
 
 export function formatDate(value: string) {
-  return dateFormatter.format(new Date(`${value}T00:00:00`));
+  return getPlainDateFormatter().format(Temporal.PlainDate.from(value));
 }
 
 export function formatIsoDate(value: string) {
-  return dateFormatter.format(new Date(value));
+  return getJakartaDateFormatter().format(parseInstant(value));
 }
 
 export function formatTimestamp(value: string) {
-  return timestampFormatter.format(new Date(value));
+  return getJakartaTimestampFormatter().format(parseInstant(value));
 }

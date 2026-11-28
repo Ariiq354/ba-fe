@@ -2,16 +2,18 @@
 import type { MutasiSimpanan } from "../model";
 import ModalProsesPengajuan from "~/components/modal/ModalProsesPengajuan.vue";
 import { apiFetch } from "~/composables/fetch";
-import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
+import { runSafeRefresh, useToastError, useToastSuccess } from "~/composables/toast";
+import { extractErrorMessage } from "~/utils/error";
 import { formatRupiah } from "~/utils/format";
 
-const props = defineProps<{
+const { mutasi, action, refresh } = defineProps<{
   mutasi: MutasiSimpanan;
   action: "approve" | "reject" | "cancel";
-  refresh: () => Promise<void>;
+  refresh: (userId: number) => Promise<void>;
 }>();
 const emit = defineEmits<{ close: [] }>();
-const isLoading = ref(false);
+
+const isLoading = shallowRef(false);
 const labels = {
   approve: {
     title: "Setujui Pengajuan",
@@ -35,23 +37,23 @@ const labels = {
     color: "warning",
   },
 } as const;
-const canProcess = computed(() => props.mutasi.statusApproved === "pending");
+const canProcess = computed(() => mutasi.statusApproved === "pending");
 
 async function onConfirm(alasanPenolakan?: string) {
   if (isLoading.value || !canProcess.value) return;
-  if (props.action === "reject" && !alasanPenolakan?.trim()) return;
+  if (action === "reject" && !alasanPenolakan?.trim()) return;
   isLoading.value = true;
   try {
     await apiFetch(
-      props.action === "cancel"
+      action === "cancel"
         ? "/api/v1/simpanan/mutasi"
-        : `/api/v1/simpanan/mutasi/${props.mutasi.id}/${props.action}`,
+        : `/api/v1/simpanan/mutasi/${mutasi.id}/${action}`,
       {
-        method: props.action === "cancel" ? "DELETE" : "PATCH",
+        method: action === "cancel" ? "DELETE" : "PATCH",
         body:
-          props.action === "cancel"
-            ? { ids: [props.mutasi.id] }
-            : props.action === "reject"
+          action === "cancel"
+            ? { ids: [mutasi.id] }
+            : action === "reject"
               ? { alasanPenolakan }
               : undefined,
       },
@@ -64,9 +66,9 @@ async function onConfirm(alasanPenolakan?: string) {
     isLoading.value = false;
     return;
   }
-  useToastSuccess(labels[props.action].success, labels[props.action].description);
+  useToastSuccess(labels[action].success, labels[action].description);
   emit("close");
-  await props.refresh();
+  runSafeRefresh(() => refresh(mutasi.userId));
 }
 </script>
 
@@ -76,7 +78,6 @@ async function onConfirm(alasanPenolakan?: string) {
     :description="mutasi.kodeTransaksi"
     :confirm-label="labels[action].button"
     :confirm-color="labels[action].color"
-    form-id="form-reject-simpanan"
     :is-reject="action === 'reject'"
     :loading="isLoading"
     :can-process="canProcess"
@@ -97,7 +98,7 @@ async function onConfirm(alasanPenolakan?: string) {
       </div>
       <div>
         <dt class="text-sm text-muted">Nominal</dt>
-        <dd class="font-semibold">
+        <dd class="font-semibold tabular-nums">
           {{ formatRupiah(mutasi.nilaiTransaksi) }}
         </dd>
       </div>

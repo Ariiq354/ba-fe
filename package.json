@@ -20,17 +20,18 @@
     "check": "vp check && nuxt typecheck"
   },
   "dependencies": {
-    "@iconify-json/tabler": "^1.2.46",
+    "@iconify-json/tabler": "^1.2.47",
     "@nuxt/image": "2.2.1",
     "@nuxt/ui": "^4.13.1",
     "@tanstack/charts": "^1.5.0",
     "@vueuse/nuxt": "^15.1.0",
-    "better-auth": "^1.7.27",
+    "better-auth": "^1.7.28",
     "nuxt": "^4.7.0",
     "nuxt-security": "2.7.0",
     "tailwindcss": "^4.3.5",
+    "temporal-polyfill": "^1.0.8",
     "vue": "^3.5.46",
-    "vue-router": "^5.5.1",
+    "vue-router": "^5.5.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -38,6 +39,6 @@
     "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8000",
     "vite-plus": "1.7.0",
     "vue-tsc": "^3.3.14",
-    "wrangler": "^4.167.0"
+    "wrangler": "^4.169.0"
   }
 }

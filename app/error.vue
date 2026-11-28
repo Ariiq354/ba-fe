@@ -8,7 +8,7 @@ interface ErrorMessage {
   };
 }
 
-const props = defineProps<{
+const { error } = defineProps<{
   error: NuxtError;
 }>();
 
@@ -48,13 +48,18 @@ const statusMessage: ErrorMessage = {
   },
 };
 
-const matched = computed(() => statusMessage[String(props.error?.status)] ?? statusMessage.default);
+const matched = computed(() => statusMessage[String(error?.status)] ?? statusMessage.default);
+
+useHead({
+  htmlAttrs: { lang: "id" },
+  title: () => matched.value?.name ?? "Terjadi kesalahan",
+});
 </script>
 
 <template>
   <UError
     :error="{
-      statusCode: props.error?.status,
+      statusCode: error?.status,
       statusMessage: matched?.name,
       message: matched?.message,
     }"

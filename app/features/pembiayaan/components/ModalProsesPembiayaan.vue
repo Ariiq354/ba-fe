@@ -2,17 +2,19 @@
 import type { Pembiayaan, PembiayaanAction } from "../model";
 import ModalProsesPengajuan from "~/components/modal/ModalProsesPengajuan.vue";
 import { apiFetch } from "~/composables/fetch";
-import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
+import { runSafeRefresh, useToastError, useToastSuccess } from "~/composables/toast";
+import { extractErrorMessage } from "~/utils/error";
 import { formatRupiah } from "~/utils/format";
 import { canProcessPembiayaan } from "../model";
 
-const props = defineProps<{
+const { pembiayaan, action, refresh } = defineProps<{
   pembiayaan: Pembiayaan;
   action: PembiayaanAction;
-  refresh: () => Promise<void>;
+  refresh: (userId?: number) => Promise<void>;
 }>();
 const emit = defineEmits<{ close: [] }>();
-const isLoading = ref(false);
+
+const isLoading = shallowRef(false);
 const labels = {
   transfer: {
     title: "Transfer",
@@ -43,27 +45,22 @@ const labels = {
     color: "warning",
   },
 } as const;
-const canProcess = computed(() => canProcessPembiayaan(props.pembiayaan, props.action));
+const canProcess = computed(() => canProcessPembiayaan(pembiayaan, action));
+
 async function onConfirm(alasanPenolakan?: string) {
-  if (
-    isLoading.value ||
-    !canProcess.value ||
-    (props.action === "reject" && !alasanPenolakan?.trim())
-  )
+  if (isLoading.value || !canProcess.value || (action === "reject" && !alasanPenolakan?.trim()))
     return;
   isLoading.value = true;
   try {
     await apiFetch(
-      props.action === "cancel"
-        ? "/api/v1/pembiayaan"
-        : `/api/v1/pembiayaan/${props.pembiayaan.id}/${props.action}`,
+      action === "cancel" ? "/api/v1/pembiayaan" : `/api/v1/pembiayaan/${pembiayaan.id}/${action}`,
       {
-        method: props.action === "cancel" ? "DELETE" : "PATCH",
+        method: action === "cancel" ? "DELETE" : "PATCH",
         retry: 0,
         body:
-          props.action === "cancel"
-            ? { ids: [props.pembiayaan.id] }
-            : props.action === "reject"
+          action === "cancel"
+            ? { ids: [pembiayaan.id] }
+            : action === "reject"
               ? { alasanPenolakan }
               : undefined,
       },
@@ -76,9 +73,9 @@ async function onConfirm(alasanPenolakan?: string) {
     isLoading.value = false;
     return;
   }
-  useToastSuccess(labels[props.action].success, labels[props.action].description);
+  useToastSuccess(labels[action].success, labels[action].description);
   emit("close");
-  await props.refresh();
+  runSafeRefresh(() => refresh(pembiayaan.userId));
 }
 </script>
 
@@ -88,7 +85,6 @@ async function onConfirm(alasanPenolakan?: string) {
     :description="pembiayaan.kodeTransaksi"
     :confirm-label="labels[action].button"
     :confirm-color="labels[action].color"
-    form-id="form-reject-pembiayaan"
     :is-reject="action === 'reject'"
     :loading="isLoading"
     :can-process="canProcess"
@@ -96,25 +92,49 @@ async function onConfirm(alasanPenolakan?: string) {
     @close="emit('close')"
     @confirm="onConfirm"
   >
-    <div class="space-y-2">
-      <p class="font-medium">{{ pembiayaan.memberName }}</p>
-      <p class="text-sm">Pokok: {{ formatRupiah(pembiayaan.jumlahPokok) }}</p>
-      <p class="text-sm">
-        Margin: {{ formatRupiah(pembiayaan.jumlahMargin) }} ({{
-          pembiayaan.persenMarginTahun.toLocaleString("id-ID")
-        }}% per tahun)
-      </p>
-      <p v-if="action === 'transfer'" class="text-lg font-semibold">
-        Dana wakalah: {{ formatRupiah(pembiayaan.jumlahPokok) }}
-      </p>
-      <p class="text-lg font-semibold">
-        Total Pokok + Margin: {{ formatRupiah(pembiayaan.totalPembiayaan) }}
-      </p>
-      <p class="text-sm text-muted">
-        {{ pembiayaan.jangkaWaktuBulan }} bulan · {{ pembiayaan.metodePembayaran }}
-      </p>
-      <p class="text-sm">Biaya akad terpisah: {{ formatRupiah(pembiayaan.biayaAkad) }}</p>
-      <p class="text-sm whitespace-pre-wrap wrap-break-word">{{ pembiayaan.tujuan }}</p>
-    </div>
+    <dl class="grid gap-3 text-sm sm:grid-cols-2">
+      <div class="sm:col-span-2">
+        <dt class="text-muted">Anggota</dt>
+        <dd class="font-medium text-highlighted">{{ pembiayaan.memberName }}</dd>
+      </div>
+      <div>
+        <dt class="text-muted">Pokok</dt>
+        <dd class="font-medium tabular-nums">{{ formatRupiah(pembiayaan.jumlahPokok) }}</dd>
+      </div>
+      <div>
+        <dt class="text-muted">Margin</dt>
+        <dd class="font-medium tabular-nums">
+          {{ formatRupiah(pembiayaan.jumlahMargin) }} ({{
+            pembiayaan.persenMarginTahun.toLocaleString("id-ID")
+          }}% / tahun)
+        </dd>
+      </div>
+      <div v-if="action === 'transfer'" class="sm:col-span-2">
+        <dt class="text-muted">Dana Wakalah</dt>
+        <dd class="text-base font-semibold tabular-nums">
+          {{ formatRupiah(pembiayaan.jumlahPokok) }}
+        </dd>
+      </div>
+      <div class="sm:col-span-2">
+        <dt class="text-muted">Total Pokok + Margin</dt>
+        <dd class="text-base font-semibold tabular-nums">
+          {{ formatRupiah(pembiayaan.totalPembiayaan) }}
+        </dd>
+      </div>
+      <div>
+        <dt class="text-muted">Tenor & Pencairan</dt>
+        <dd class="tabular-nums">
+          {{ pembiayaan.jangkaWaktuBulan }} bulan · {{ pembiayaan.metodePembayaran }}
+        </dd>
+      </div>
+      <div>
+        <dt class="text-muted">Biaya Akad Terpisah</dt>
+        <dd class="tabular-nums">{{ formatRupiah(pembiayaan.biayaAkad) }}</dd>
+      </div>
+      <div class="sm:col-span-2">
+        <dt class="text-muted">Tujuan</dt>
+        <dd class="whitespace-pre-wrap wrap-break-word">{{ pembiayaan.tujuan }}</dd>
+      </div>
+    </dl>
   </ModalProsesPengajuan>
 </template>

@@ -2,17 +2,21 @@
 import type { FormSubmitEvent } from "@nuxt/ui";
 import type { TambahAngsuranEksternal } from "../model";
 import type { PembiayaanEksternalOptionsResponse } from "~/features/pembiayaan-eksternal/model";
+import InputRupiah from "~/components/input/InputRupiah.vue";
 import { apiFetch, useApi } from "~/composables/fetch";
-import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
+import { runSafeRefresh, useToastError, useToastSuccess } from "~/composables/toast";
 import { PEMBIAYAAN_EKSTERNAL_OPTIONS_KEY } from "~/features/pembiayaan-eksternal/data";
 import { getJakartaDate } from "~/utils/date";
+import { extractErrorMessage } from "~/utils/error";
 import { formatRupiah } from "~/utils/format";
 import { MAX_INT32 } from "~/utils/validation";
 import { getAngsuranEksternalSchema } from "../model";
 
-const props = defineProps<{ refresh: () => Promise<void> }>();
+const { refresh } = defineProps<{ refresh: () => Promise<void> }>();
 const emit = defineEmits<{ close: [] }>();
-const isLoading = ref(false);
+
+const formId = useId();
+const isLoading = shallowRef(false);
 const today = getJakartaDate();
 const state = reactive({
   pembiayaanEksternalId: undefined as number | undefined,
@@ -20,6 +24,7 @@ const state = reactive({
   jumlahPembayaran: undefined as number | undefined,
   keterangan: "",
 });
+
 const {
   data,
   status,
@@ -28,6 +33,7 @@ const {
 } = useApi<PembiayaanEksternalOptionsResponse>("/api/v1/pembiayaan-eksternal/options", {
   key: PEMBIAYAAN_EKSTERNAL_OPTIONS_KEY,
 });
+
 const options = computed(() =>
   (data.value?.data ?? []).map((item) => ({
     label: `${item.kodeTransaksi} · ${item.tujuan}`,
@@ -42,21 +48,21 @@ const ready = computed(() => status.value === "success" && !!selectedPembiayaan.
 const maxPayment = computed(() =>
   Math.min(selectedPembiayaan.value?.sisaPembiayaan ?? 0, MAX_INT32),
 );
-watch(
-  () => state.pembiayaanEksternalId,
-  () => {
+
+function onPembiayaanChange() {
+  state.jumlahPembayaran = undefined;
+}
+
+watch([selectedPembiayaan, status], () => {
+  if (
+    status.value === "success" &&
+    state.pembiayaanEksternalId !== undefined &&
+    !selectedPembiayaan.value
+  ) {
+    state.pembiayaanEksternalId = undefined;
     state.jumlahPembayaran = undefined;
-  },
-  { flush: "sync" },
-);
-watch(
-  [selectedPembiayaan, status],
-  () => {
-    if (status.value === "success" && !selectedPembiayaan.value)
-      state.pembiayaanEksternalId = undefined;
-  },
-  { flush: "sync" },
-);
+  }
+});
 
 async function onSubmit(event: FormSubmitEvent<TambahAngsuranEksternal>) {
   if (isLoading.value || !ready.value || !schema.value.safeParse(event.data).success) return;
@@ -78,7 +84,7 @@ async function onSubmit(event: FormSubmitEvent<TambahAngsuranEksternal>) {
   }
   useToastSuccess("Angsuran Berhasil Dibukukan", "Pembayaran dan jurnal telah dicatat.");
   emit("close");
-  await props.refresh();
+  runSafeRefresh(refresh);
 }
 </script>
 
@@ -92,7 +98,7 @@ async function onSubmit(event: FormSubmitEvent<TambahAngsuranEksternal>) {
   >
     <template #body>
       <UForm
-        id="form-angsuran-eksternal"
+        :id="formId"
         :schema="schema"
         :state="state"
         :disabled="isLoading"
@@ -108,10 +114,12 @@ async function onSubmit(event: FormSubmitEvent<TambahAngsuranEksternal>) {
             :loading="status === 'pending'"
             :disabled="status !== 'success' || isLoading"
             class="w-full"
+            @update:model-value="onPembiayaanChange"
           />
         </UFormField>
         <UAlert
           v-if="error"
+          role="alert"
           title="Gagal Memuat Pembiayaan"
           color="error"
           variant="subtle"
@@ -144,19 +152,10 @@ async function onSubmit(event: FormSubmitEvent<TambahAngsuranEksternal>) {
           />
         </UFormField>
         <UFormField label="Total Pembayaran" name="jumlahPembayaran" required>
-          <UInputNumber
+          <InputRupiah
             v-model="state.jumlahPembayaran"
-            :min="1"
             :max="maxPayment"
-            :step="1"
-            :increment="false"
-            :decrement="false"
             :disabled="!ready || isLoading"
-            :format-options="{ style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }"
-            locale="id-ID"
-            placeholder="Rp0"
-            disable-wheel-change
-            class="w-full"
           />
         </UFormField>
         <UFormField label="Keterangan" name="keterangan">
@@ -166,16 +165,12 @@ async function onSubmit(event: FormSubmitEvent<TambahAngsuranEksternal>) {
     </template>
     <template #footer>
       <div class="flex w-full justify-end gap-3">
-        <UButton color="neutral" variant="outline" :disabled="isLoading" @click="emit('close')"
-          >Batal</UButton
-        >
-        <UButton
-          type="submit"
-          form="form-angsuran-eksternal"
-          :loading="isLoading"
-          :disabled="!ready || isLoading"
-          >Simpan</UButton
-        >
+        <UButton color="neutral" variant="outline" :disabled="isLoading" @click="emit('close')">
+          Batal
+        </UButton>
+        <UButton type="submit" :form="formId" :loading="isLoading" :disabled="!ready">
+          Simpan
+        </UButton>
       </div>
     </template>
   </UModal>

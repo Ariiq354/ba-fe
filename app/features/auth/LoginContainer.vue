@@ -4,11 +4,12 @@ import type { LoginSchema } from "./model";
 import InputPassword from "~/components/input/InputPassword.vue";
 import { useToastError } from "~/composables/toast";
 import { authClient, clearSessionCache } from "~/utils/auth";
+import AuthCardLayout from "./components/AuthCardLayout.vue";
 import { initLoginFormdata, loginSchema } from "./model";
 
 const state = reactive({ ...initLoginFormdata });
+const isLoading = shallowRef(false);
 
-const isLoading = ref(false);
 async function onSubmit(event: FormSubmitEvent<LoginSchema>) {
   if (isLoading.value) return;
   isLoading.value = true;
@@ -33,7 +34,6 @@ async function onSubmit(event: FormSubmitEvent<LoginSchema>) {
         default:
           useToastError("Login Gagal", "Terjadi kesalahan. Silakan coba lagi beberapa saat lagi.");
       }
-      isLoading.value = false;
       return;
     }
 
@@ -41,54 +41,57 @@ async function onSubmit(event: FormSubmitEvent<LoginSchema>) {
     await navigateTo("/dashboard", { replace: true });
   } catch {
     useToastError("Login Gagal", "Terjadi kesalahan. Silakan coba lagi beberapa saat lagi.");
+  } finally {
     isLoading.value = false;
   }
 }
 </script>
 
 <template>
-  <UCard :ui="{ body: 'p-0 sm:p-0 grid md:grid-cols-2 max-w-sm md:max-w-4xl' }">
-    <div class="flex flex-col items-center justify-center space-y-8 p-4 md:p-8">
-      <div class="text-center">
-        <NuxtImg src="/logo.webp" class="mx-auto h-24 w-24" />
+  <AuthCardLayout
+    title="Selamat Datang"
+    description="Masuk menggunakan akun Anda untuk melanjutkan."
+  >
+    <UForm
+      :schema="loginSchema"
+      :state="state"
+      :disabled="isLoading"
+      class="w-full space-y-4"
+      @submit="onSubmit"
+    >
+      <UFormField label="Username" name="username" required>
+        <UInput
+          v-model="state.username"
+          autocomplete="username"
+          autocorrect="off"
+          autocapitalize="none"
+          spellcheck="false"
+          enterkeyhint="next"
+          placeholder="Masukkan username anda"
+          class="w-full"
+        />
+      </UFormField>
 
-        <h1 class="mt-4 text-2xl font-bold">Selamat Datang</h1>
+      <UFormField label="Password" name="password" required>
+        <InputPassword
+          v-model="state.password"
+          autocomplete="current-password"
+          enterkeyhint="done"
+          placeholder="Masukkan password anda"
+        />
+      </UFormField>
 
-        <p class="text-sm text-muted">Masuk menggunakan akun Anda untuk melanjutkan.</p>
-      </div>
-      <UForm :schema="loginSchema" :state="state" class="w-full space-y-4" @submit="onSubmit">
-        <UFormField label="Username" name="username" required>
-          <UInput
-            v-model="state.username"
-            :disabled="isLoading"
-            placeholder="Masukkan username anda"
-          />
-        </UFormField>
+      <UCheckbox v-model="state.rememberMe" label="Ingat saya" />
 
-        <UFormField label="Password" name="password" required>
-          <InputPassword
-            v-model="state.password"
-            :disabled="isLoading"
-            placeholder="Masukkan password anda"
-          />
-        </UFormField>
-
-        <UCheckbox v-model="state.rememberMe" :disabled="isLoading" label="Ingat saya" />
-
-        <UButton class="flex w-full justify-center" type="submit" :loading="isLoading">
-          Masuk
-        </UButton>
-        <p class="text-center text-sm text-muted">
-          Belum punya akun?
-          <NuxtLink to="/register" class="font-medium text-primary hover:underline">
-            Daftar sekarang
-          </NuxtLink>
-        </p>
-      </UForm>
-    </div>
-
-    <div class="bg-muted relative hidden md:block">
-      <NuxtImg src="/vertical.webp" alt="Image Vertical" class="h-full w-full object-cover" />
-    </div>
-  </UCard>
+      <UButton class="flex w-full justify-center" type="submit" :loading="isLoading">
+        Masuk
+      </UButton>
+      <p class="text-center text-sm text-muted">
+        Belum punya akun?
+        <NuxtLink to="/register" class="font-medium text-primary hover:underline">
+          Daftar sekarang
+        </NuxtLink>
+      </p>
+    </UForm>
+  </AuthCardLayout>
 </template>

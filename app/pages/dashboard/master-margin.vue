@@ -11,7 +11,7 @@ definePageMeta({
 });
 
 useHead({
-  title: "Master Margin · Berkah Amanah",
+  title: "Master Margin",
 });
 </script>
 

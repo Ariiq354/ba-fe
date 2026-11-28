@@ -1,45 +1,47 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from "@nuxt/ui";
 import type { Margin, MarginSchema } from "../model";
+import InputRupiah from "~/components/input/InputRupiah.vue";
 import { apiFetch } from "~/composables/fetch";
-import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
+import { runSafeRefresh, useToastError, useToastSuccess } from "~/composables/toast";
+import { extractErrorMessage } from "~/utils/error";
+import { MAX_INT32 } from "~/utils/validation";
 import { initMarginFormdata, jaminanOptions, marginSchema } from "../model";
 
-const props = defineProps<{
+const { margin, refresh } = defineProps<{
   margin?: Margin;
   refresh: () => Promise<void>;
 }>();
 const emit = defineEmits<{ close: [] }>();
-const state = reactive({ ...initMarginFormdata, ...props.margin });
-const isLoading = ref(false);
+const formId = useId();
+const state = reactive({ ...initMarginFormdata, ...margin });
+const isLoading = shallowRef(false);
 const form = useTemplateRef("form");
 let previousMaxNominal = state.maxNominal ?? undefined;
-const isUnlimited = computed({
-  get: () => state.maxNominal === null,
-  set(value: boolean) {
-    if (value === (state.maxNominal === null)) return;
-    if (value) {
-      previousMaxNominal = state.maxNominal ?? undefined;
-      state.maxNominal = null;
-    } else {
-      state.maxNominal = previousMaxNominal;
-    }
-    form.value?.clear("maxNominal");
-  },
-});
+
+const isUnlimited = computed(() => state.maxNominal === null);
+
+function toggleUnlimited(value: boolean | "indeterminate") {
+  const checked = value === true;
+  if (checked === isUnlimited.value) return;
+  if (checked) {
+    previousMaxNominal = state.maxNominal ?? undefined;
+    state.maxNominal = null;
+  } else {
+    state.maxNominal = previousMaxNominal;
+  }
+  form.value?.clear("maxNominal");
+}
 
 async function onSubmit(event: FormSubmitEvent<MarginSchema>) {
   if (isLoading.value) return;
   isLoading.value = true;
 
   try {
-    await apiFetch(
-      props.margin ? `/api/v1/master-margin/${props.margin.id}` : "/api/v1/master-margin",
-      {
-        method: props.margin ? "PATCH" : "POST",
-        body: event.data,
-      },
-    );
+    await apiFetch(margin ? `/api/v1/master-margin/${margin.id}` : "/api/v1/master-margin", {
+      method: margin ? "PATCH" : "POST",
+      body: event.data,
+    });
   } catch (error) {
     useToastError(
       "Gagal Menyimpan Margin",
@@ -50,11 +52,11 @@ async function onSubmit(event: FormSubmitEvent<MarginSchema>) {
   }
 
   useToastSuccess(
-    props.margin ? "Margin Berhasil Diperbarui" : "Margin Berhasil Ditambahkan",
+    margin ? "Margin Berhasil Diperbarui" : "Margin Berhasil Ditambahkan",
     "Ketentuan margin telah disimpan.",
   );
   emit("close");
-  await props.refresh();
+  await runSafeRefresh(refresh);
 }
 </script>
 
@@ -67,7 +69,7 @@ async function onSubmit(event: FormSubmitEvent<MarginSchema>) {
   >
     <template #body>
       <UForm
-        id="form-margin"
+        :id="formId"
         ref="form"
         :schema="marginSchema"
         :state="state"
@@ -76,29 +78,24 @@ async function onSubmit(event: FormSubmitEvent<MarginSchema>) {
         @submit="onSubmit"
       >
         <div class="grid gap-4 sm:grid-cols-2">
-          <UFormField label="Nominal minimum (Rp)" name="minNominal" required>
-            <UInputNumber
-              v-model="state.minNominal"
-              :min="0"
-              :step="1"
-              locale="id-ID"
-              placeholder="0"
-              class="w-full"
-            />
+          <UFormField label="Nominal minimum" name="minNominal" required>
+            <InputRupiah v-model="state.minNominal" :min="0" />
           </UFormField>
           <div class="space-y-2">
-            <UFormField label="Nominal maksimum (Rp)" name="maxNominal" :required="!isUnlimited">
-              <UInputNumber
-                v-model.optional="state.maxNominal"
+            <UFormField label="Nominal maksimum" name="maxNominal" :required="!isUnlimited">
+              <InputRupiah
+                :model-value="state.maxNominal ?? undefined"
                 :min="0"
-                :step="1"
                 :disabled="isLoading || isUnlimited"
-                locale="id-ID"
-                :placeholder="isUnlimited ? 'Seterusnya' : '0'"
-                class="w-full"
+                :placeholder="isUnlimited ? 'Seterusnya' : 'Rp 0'"
+                @update:model-value="state.maxNominal = $event"
               />
             </UFormField>
-            <UCheckbox v-model="isUnlimited" label="Tanpa batas maksimum" />
+            <UCheckbox
+              :model-value="isUnlimited"
+              label="Tanpa batas maksimum"
+              @update:model-value="toggleUnlimited"
+            />
           </div>
         </div>
 
@@ -109,21 +106,18 @@ async function onSubmit(event: FormSubmitEvent<MarginSchema>) {
             <UInputNumber
               v-model="state.persenMarginTahun"
               :min="0"
+              :max="MAX_INT32"
               :step="1"
+              :increment="false"
+              :decrement="false"
               locale="id-ID"
               placeholder="0"
+              disable-wheel-change
               class="w-full"
             />
           </UFormField>
-          <UFormField label="Biaya akad (Rp)" name="biayaAkad" required>
-            <UInputNumber
-              v-model="state.biayaAkad"
-              :min="0"
-              :step="1"
-              locale="id-ID"
-              placeholder="0"
-              class="w-full"
-            />
+          <UFormField label="Biaya akad" name="biayaAkad" required>
+            <InputRupiah v-model="state.biayaAkad" :min="0" />
           </UFormField>
         </div>
 
@@ -133,10 +127,12 @@ async function onSubmit(event: FormSubmitEvent<MarginSchema>) {
       </UForm>
     </template>
     <template #footer>
-      <UButton color="neutral" variant="ghost" :disabled="isLoading" @click="emit('close')">
-        Batal
-      </UButton>
-      <UButton type="submit" form="form-margin" :loading="isLoading">Simpan</UButton>
+      <div class="flex w-full justify-end gap-2">
+        <UButton color="neutral" variant="ghost" :disabled="isLoading" @click="emit('close')">
+          Batal
+        </UButton>
+        <UButton type="submit" :form="formId" :loading="isLoading">Simpan</UButton>
+      </div>
     </template>
   </UModal>
 </template>

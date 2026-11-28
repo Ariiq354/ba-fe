@@ -78,6 +78,7 @@ export const pembiayaanEksternalColumns: TableColumn<PembiayaanEksternal>[] = [
   {
     accessorKey: "tanggalPembiayaan",
     header: "Tanggal",
+    meta: { class: { td: "tabular-nums" } },
     cell: ({ row }) => formatDate(row.original.tanggalPembiayaan),
   },
   { accessorKey: "tujuan", header: "Tujuan" },
@@ -96,11 +97,13 @@ export const pembiayaanEksternalColumns: TableColumn<PembiayaanEksternal>[] = [
   {
     accessorKey: "jangkaWaktuBulan",
     header: "Tenor",
+    meta: { class: { td: "tabular-nums" } },
     cell: ({ row }) => `${row.original.jangkaWaktuBulan} bulan`,
   },
   {
     accessorKey: "tanggalAkhirAngsuran",
     header: "Akhir Angsuran",
+    meta: { class: { td: "tabular-nums" } },
     cell: ({ row }) => formatDate(row.original.tanggalAkhirAngsuran),
   },
   { accessorKey: "statusPelunasan", header: "Status" },

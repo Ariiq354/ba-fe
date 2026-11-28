@@ -1,30 +1,26 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from "@nuxt/ui";
-import type { MasterInputAkun, MasterInputTransaksi, MasterInputTransaksiSchema } from "../model";
-import { apiFetch, fetchAllPages } from "~/composables/fetch";
-import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
+import type { MasterInputTransaksi, MasterInputTransaksiSchema } from "../model";
+import { apiFetch } from "~/composables/fetch";
+import { runSafeRefresh, useToastError, useToastSuccess } from "~/composables/toast";
+import { useAkunOptions } from "~/features/akun/useAkunOptions";
+import { extractErrorMessage } from "~/utils/error";
 import {
   getMasterInputTransaksiChanges,
   initMasterInputTransaksiFormdata,
   masterInputTransaksiSchema,
 } from "../model";
 
-const props = defineProps<{
+const { template, refresh } = defineProps<{
   template?: MasterInputTransaksi;
   refresh: () => Promise<void>;
 }>();
 const emit = defineEmits<{ close: [] }>();
-const state = reactive(initMasterInputTransaksiFormdata(props.template));
-const isLoading = ref(false);
+const formId = useId();
+const state = reactive(initMasterInputTransaksiFormdata(template));
+const isLoading = shallowRef(false);
 
-const {
-  data: akun,
-  status: akunStatus,
-  error: akunError,
-  refresh: refreshAkun,
-} = useAsyncData("master-input-transaksi-akun-options", () =>
-  fetchAllPages<MasterInputAkun>("/api/v1/master-akun", { search: "", kategori: "all" }),
-);
+const { data: akun, status: akunStatus, error: akunError, refresh: refreshAkun } = useAkunOptions();
 
 const activeAccounts = computed(() => (akun.value ?? []).filter((account) => account.isActive));
 const accountsReady = computed(
@@ -36,17 +32,17 @@ const akunOptions = computed(() => {
     value: account.id,
     disabled: false,
   }));
-  if (props.template) {
+  if (template) {
     const storedAccounts = [
       {
-        id: props.template.akunDebitId,
-        kodeAkun: props.template.kodeAkunDebit,
-        namaAkun: props.template.namaAkunDebit,
+        id: template.akunDebitId,
+        kodeAkun: template.kodeAkunDebit,
+        namaAkun: template.namaAkunDebit,
       },
       {
-        id: props.template.akunKreditId,
-        kodeAkun: props.template.kodeAkunKredit,
-        namaAkun: props.template.namaAkunKredit,
+        id: template.akunKreditId,
+        kodeAkun: template.kodeAkunKredit,
+        namaAkun: template.namaAkunKredit,
       },
     ];
     for (const stored of storedAccounts) {
@@ -64,26 +60,22 @@ const akunOptions = computed(() => {
 });
 const hasChanges = computed(
   () =>
-    !props.template ||
-    state.nama.trim() !== props.template.nama ||
-    state.akunDebitId !== props.template.akunDebitId ||
-    state.akunKreditId !== props.template.akunKreditId ||
-    state.isActive !== props.template.isActive,
+    !template ||
+    state.nama.trim() !== template.nama ||
+    state.akunDebitId !== template.akunDebitId ||
+    state.akunKreditId !== template.akunKreditId ||
+    state.isActive !== template.isActive,
 );
 
 async function onSubmit(event: FormSubmitEvent<MasterInputTransaksiSchema>) {
-  if (isLoading.value || (!props.template && !accountsReady.value) || !hasChanges.value) return;
-  const body = props.template
-    ? getMasterInputTransaksiChanges(event.data, props.template)
-    : event.data;
+  if (isLoading.value || (!template && !accountsReady.value) || !hasChanges.value) return;
+  const body = template ? getMasterInputTransaksiChanges(event.data, template) : event.data;
   isLoading.value = true;
   try {
     await apiFetch(
-      props.template
-        ? `/api/v1/master-input-transaksi/${props.template.id}`
-        : "/api/v1/master-input-transaksi",
+      template ? `/api/v1/master-input-transaksi/${template.id}` : "/api/v1/master-input-transaksi",
       {
-        method: props.template ? "PATCH" : "POST",
+        method: template ? "PATCH" : "POST",
         body,
       },
     );
@@ -93,11 +85,11 @@ async function onSubmit(event: FormSubmitEvent<MasterInputTransaksiSchema>) {
     return;
   }
   useToastSuccess(
-    props.template ? "Master Input Berhasil Diperbarui" : "Master Input Berhasil Ditambahkan",
+    template ? "Master Input Berhasil Diperbarui" : "Master Input Berhasil Ditambahkan",
     "Data telah disimpan.",
   );
   emit("close");
-  await props.refresh();
+  await runSafeRefresh(refresh);
 }
 </script>
 
@@ -109,7 +101,7 @@ async function onSubmit(event: FormSubmitEvent<MasterInputTransaksiSchema>) {
   >
     <template #body>
       <UForm
-        id="form-master-input-transaksi"
+        :id="formId"
         :schema="masterInputTransaksiSchema"
         :state="state"
         :disabled="isLoading"
@@ -121,6 +113,7 @@ async function onSubmit(event: FormSubmitEvent<MasterInputTransaksiSchema>) {
         </UFormField>
         <UAlert
           v-if="akunError"
+          role="alert"
           title="Gagal Memuat Akun"
           description="Silakan coba lagi."
           color="error"
@@ -177,7 +170,7 @@ async function onSubmit(event: FormSubmitEvent<MasterInputTransaksiSchema>) {
         </UButton>
         <UButton
           type="submit"
-          form="form-master-input-transaksi"
+          :form="formId"
           icon="i-tabler-check"
           :loading="isLoading"
           :disabled="(!template && !accountsReady) || !hasChanges"

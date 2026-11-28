@@ -2,36 +2,22 @@
 import type { PembiayaanEksternalResponse, StatusPelunasan } from "./model";
 import InputSearch from "~/components/input/InputSearch.vue";
 import DataTable from "~/components/table/DataTable.vue";
-import { useApi } from "~/composables/fetch";
 import { openModal } from "~/composables/modal";
-import { usePaginatedRefresh } from "~/composables/pagination";
-import { PAGE_SIZE } from "~/constants";
+import { usePaginatedList } from "~/composables/usePaginatedList";
 import { JURNAL_LIST_KEY } from "~/features/jurnal/data";
 import ModalTambahPembiayaanEksternal from "./components/ModalTambahPembiayaanEksternal.vue";
 import { PEMBIAYAAN_EKSTERNAL_LIST_KEY, PEMBIAYAAN_EKSTERNAL_OPTIONS_KEY } from "./data";
 import { pembiayaanEksternalColumns, statusPelunasanLabels, statusPelunasanOptions } from "./model";
 
-const page = ref(1);
-const search = ref("");
-const statusFilter = ref<"all" | StatusPelunasan>("all");
-const limit = PAGE_SIZE;
-watch(
-  [search, statusFilter],
-  () => {
-    page.value = 1;
-  },
-  { flush: "sync" },
-);
+const search = shallowRef("");
+const statusFilter = shallowRef<"all" | StatusPelunasan>("all");
 
-const { data, status, error, refresh } = useApi<PembiayaanEksternalResponse>(
-  "/api/v1/pembiayaan-eksternal",
-  {
+const { page, data, status, error, total, refreshList } =
+  usePaginatedList<PembiayaanEksternalResponse>("/api/v1/pembiayaan-eksternal", {
     key: PEMBIAYAAN_EKSTERNAL_LIST_KEY,
-    query: { page, limit, search, statusPelunasan: statusFilter },
-  },
-);
-const total = computed(() => data.value?.total ?? 0);
-const refreshList = usePaginatedRefresh({ page, total, error, limit, refresh });
+    query: () => ({ search: search.value, statusPelunasan: statusFilter.value }),
+    filters: [search, statusFilter],
+  });
 
 async function refreshAfterChange() {
   await Promise.all([
@@ -39,21 +25,22 @@ async function refreshAfterChange() {
     refreshNuxtData([PEMBIAYAAN_EKSTERNAL_OPTIONS_KEY, JURNAL_LIST_KEY]),
   ]);
 }
+
 function openForm() {
   openModal(ModalTambahPembiayaanEksternal, { refresh: refreshAfterChange });
 }
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div class="min-w-0 space-y-6">
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-      <h1 class="text-2xl font-semibold text-highlighted">Pembiayaan Eksternal</h1>
+      <h2 class="text-2xl font-semibold text-highlighted">Pembiayaan Eksternal</h2>
       <UButton icon="i-tabler-plus" class="justify-center" @click="openForm">
         Tambah Pembiayaan
       </UButton>
     </div>
     <UCard>
-      <div class="space-y-4">
+      <div class="min-w-0 space-y-4">
         <div class="flex flex-col gap-3 sm:flex-row">
           <InputSearch
             v-model="search"
@@ -69,6 +56,7 @@ function openForm() {
         </div>
         <UAlert
           v-if="error"
+          role="alert"
           title="Gagal Memuat Pembiayaan"
           color="error"
           variant="subtle"
@@ -93,7 +81,7 @@ function openForm() {
             </UBadge>
           </template>
           <template #tujuan-cell="{ row }">
-            <p class="max-w-xs whitespace-normal">{{ row.original.tujuan }}</p>
+            <p class="max-w-xs whitespace-normal wrap-break-word">{{ row.original.tujuan }}</p>
           </template>
           <template #empty>
             <p class="py-8 text-center text-muted">Tidak ada pembiayaan eksternal</p>

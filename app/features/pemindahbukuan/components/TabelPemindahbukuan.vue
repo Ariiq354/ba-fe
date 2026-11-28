@@ -7,23 +7,26 @@ import { formatRupiah } from "~/utils/format";
 import {
   formatPemindahbukuanValue,
   getPemindahbukuanDestination,
+  getPemindahbukuanNominalPrefix,
   pemindahbukuanColumns,
 } from "../model";
 
-withDefaults(
-  defineProps<{
-    data: Pemindahbukuan[];
-    loading: boolean;
-    total: number;
-    dropdownItems: (transfer: Pemindahbukuan) => DropdownMenuItem[];
-    emptyTitle?: string;
-    emptyDescription?: string;
-  }>(),
-  {
-    emptyTitle: "Tidak ada pemindahbukuan",
-    emptyDescription: "Coba filter lain atau ajukan pemindahbukuan baru.",
-  },
-);
+const {
+  data,
+  loading,
+  total,
+  dropdownItems,
+  emptyTitle = "Tidak ada pemindahbukuan",
+  emptyDescription = "Coba filter lain atau ajukan pemindahbukuan baru.",
+} = defineProps<{
+  data: Pemindahbukuan[];
+  loading: boolean;
+  total: number;
+  dropdownItems: (transfer: Pemindahbukuan) => DropdownMenuItem[];
+  emptyTitle?: string;
+  emptyDescription?: string;
+}>();
+
 const emit = defineEmits<{ view: [transfer: Pemindahbukuan] }>();
 const page = defineModel<number>("page", { default: 1 });
 </script>
@@ -55,12 +58,7 @@ const page = defineModel<number>("page", { default: 1 });
         v-if="row.original.tipePemindahbukuan !== 'tabungan_ke_tabungan'"
         class="text-sm text-muted"
       >
-        {{
-          row.original.tipePemindahbukuan === "saham_ke_saham"
-            ? "Referensi: "
-            : row.original.tipePemindahbukuan === "pembelian_kembali_saham"
-              ? "Pembayaran: "
-              : ""
+        {{ getPemindahbukuanNominalPrefix(row.original.tipePemindahbukuan)
         }}{{ formatRupiah(row.original.nominal) }}
       </p>
     </template>
@@ -71,7 +69,7 @@ const page = defineModel<number>("page", { default: 1 });
     </template>
     <template #empty>
       <div class="py-8 text-center">
-        <UIcon name="i-tabler-transfer" class="mb-2 size-8 text-dimmed" />
+        <UIcon name="i-tabler-transfer" aria-hidden="true" class="mb-2 size-8 text-dimmed" />
         <p class="font-medium text-highlighted">{{ emptyTitle }}</p>
         <p class="mt-1 text-sm text-muted">{{ emptyDescription }}</p>
       </div>

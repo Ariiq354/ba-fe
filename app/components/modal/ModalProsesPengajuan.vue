@@ -3,12 +3,23 @@ import type { FormSubmitEvent } from "@nuxt/ui";
 import type { RejectReasonSchema } from "~/utils/validation";
 import { rejectReasonSchema } from "~/utils/validation";
 
-defineProps<{
+const {
+  title,
+  description,
+  confirmLabel,
+  confirmColor,
+  formId,
+  isReject,
+  loading,
+  canProcess,
+  stale,
+  rejectPlaceholder,
+} = defineProps<{
   title: string;
   description?: string;
   confirmLabel: string;
   confirmColor: "primary" | "error" | "warning";
-  formId: string;
+  formId?: string;
   isReject?: boolean;
   loading: boolean;
   canProcess: boolean;
@@ -21,6 +32,8 @@ const emit = defineEmits<{
   confirm: [alasanPenolakan?: string];
 }>();
 
+const fallbackFormId = useId();
+const resolvedFormId = computed(() => formId ?? fallbackFormId);
 const state = reactive({ alasanPenolakan: "" });
 
 function onReject(event: FormSubmitEvent<RejectReasonSchema>) {
@@ -38,12 +51,12 @@ function onReject(event: FormSubmitEvent<RejectReasonSchema>) {
     <template #body>
       <div class="space-y-4">
         <slot />
-        <p v-if="stale" class="text-sm text-error">
+        <p v-if="stale" role="alert" class="text-sm text-error">
           Data telah berubah. Tutup dan periksa daftar terbaru.
         </p>
         <UForm
           v-if="isReject"
-          :id="formId"
+          :id="resolvedFormId"
           :schema="rejectReasonSchema"
           :state="state"
           :disabled="loading"
@@ -66,7 +79,7 @@ function onReject(event: FormSubmitEvent<RejectReasonSchema>) {
         </UButton>
         <UButton
           :type="isReject ? 'submit' : 'button'"
-          :form="isReject ? formId : undefined"
+          :form="isReject ? resolvedFormId : undefined"
           :color="confirmColor"
           :loading="loading"
           :disabled="!canProcess"

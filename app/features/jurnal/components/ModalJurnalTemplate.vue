@@ -2,26 +2,30 @@
 import type { FormSubmitEvent } from "@nuxt/ui";
 import type { MasterInputTransaksi } from "~/features/master-input-transaksi/model";
 import type { JurnalTemplateSchema } from "../model";
+import InputRupiah from "~/components/input/InputRupiah.vue";
 import { apiFetch, fetchAllPages } from "~/composables/fetch";
-import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
-import { MAX_INT32 } from "~/utils/validation";
+import { runSafeRefresh, useToastError, useToastSuccess } from "~/composables/toast";
+import { extractErrorMessage } from "~/utils/error";
+import { JURNAL_TEMPLATE_OPTIONS_KEY } from "../data";
 import { initJurnalTemplateFormdata, jurnalTemplateSchema } from "../model";
 
-const props = defineProps<{ refresh: () => Promise<void> }>();
+const { refresh } = defineProps<{ refresh: () => Promise<void> }>();
 const emit = defineEmits<{ close: [] }>();
+const formId = useId();
 const state = reactive(initJurnalTemplateFormdata());
-const isLoading = ref(false);
+const isLoading = shallowRef(false);
 
 const {
   data: templates,
   status: templateStatus,
   error: templateError,
   refresh: refreshTemplates,
-} = useAsyncData("jurnal-template-options", async () => {
-  const results = await fetchAllPages<MasterInputTransaksi>("/api/v1/master-input-transaksi", {
-    search: "",
-    isActive: true,
-  });
+} = useAsyncData(JURNAL_TEMPLATE_OPTIONS_KEY, async (_nuxtApp, { signal }) => {
+  const results = await fetchAllPages<MasterInputTransaksi>(
+    "/api/v1/master-input-transaksi",
+    { search: "", isActive: true },
+    { signal },
+  );
   return results.filter((template) => template.isActive);
 });
 
@@ -53,7 +57,7 @@ async function onSubmit(event: FormSubmitEvent<JurnalTemplateSchema>) {
   }
   useToastSuccess("Jurnal Berhasil Ditambahkan", "Pencatatan debit dan kredit telah disimpan.");
   emit("close");
-  await props.refresh();
+  await runSafeRefresh(refresh);
 }
 </script>
 
@@ -65,7 +69,7 @@ async function onSubmit(event: FormSubmitEvent<JurnalTemplateSchema>) {
   >
     <template #body>
       <UForm
-        id="form-jurnal-template"
+        :id="formId"
         :schema="jurnalTemplateSchema"
         :state="state"
         :disabled="isLoading"
@@ -74,6 +78,7 @@ async function onSubmit(event: FormSubmitEvent<JurnalTemplateSchema>) {
       >
         <UAlert
           v-if="templateError"
+          role="alert"
           title="Gagal Memuat Transaksi"
           description="Silakan coba lagi."
           color="error"
@@ -107,22 +112,10 @@ async function onSubmit(event: FormSubmitEvent<JurnalTemplateSchema>) {
           />
         </UFormField>
         <UFormField label="Tanggal Transaksi" name="tanggalTransaksi" required>
-          <UInput v-model="state.tanggalTransaksi" type="date" class="w-full" />
+          <UInput v-model="state.tanggalTransaksi" type="date" min="0001-01-01" class="w-full" />
         </UFormField>
-        <UFormField label="Nominal (Rp)" name="nominal" required>
-          <UInputNumber
-            v-model="state.nominal"
-            :min="1"
-            :max="MAX_INT32"
-            :step="1"
-            :increment="false"
-            :decrement="false"
-            :format-options="{ style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }"
-            locale="id-ID"
-            placeholder="Rp 0"
-            disable-wheel-change
-            class="w-full"
-          />
+        <UFormField label="Nominal" name="nominal" required>
+          <InputRupiah v-model="state.nominal" />
         </UFormField>
         <UFormField label="Keterangan" name="keterangan">
           <UTextarea
@@ -140,7 +133,7 @@ async function onSubmit(event: FormSubmitEvent<JurnalTemplateSchema>) {
         </UButton>
         <UButton
           type="submit"
-          form="form-jurnal-template"
+          :form="formId"
           icon="i-tabler-check"
           :loading="isLoading"
           :disabled="!templatesReady || !selectedTemplate"

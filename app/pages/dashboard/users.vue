@@ -11,7 +11,7 @@ definePageMeta({
 });
 
 useHead({
-  title: "Daftar Pengguna · Berkah Amanah",
+  title: "Daftar Pengguna",
 });
 </script>
 

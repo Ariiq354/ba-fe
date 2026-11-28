@@ -4,7 +4,7 @@ import DaftarPembiayaanContainer from "~/features/pembiayaan/DaftarPembiayaanCon
 definePageMeta({
   layout: { name: "default", props: { title: "Daftar Pembiayaan" } },
 });
-useHead({ title: "Daftar Pembiayaan · Berkah Amanah" });
+useHead({ title: "Daftar Pembiayaan" });
 </script>
 
 <template>

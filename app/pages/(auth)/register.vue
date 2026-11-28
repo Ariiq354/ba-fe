@@ -5,7 +5,7 @@ definePageMeta({
   layout: "auth",
 });
 useHead({
-  title: "Daftar · Berkah Amanah",
+  title: "Daftar",
 });
 </script>
 

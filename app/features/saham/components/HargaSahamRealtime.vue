@@ -2,9 +2,11 @@
 import type { HargaSahamRealtimeResponse } from "../model";
 import { useApi } from "~/composables/fetch";
 import { formatRupiah } from "~/utils/format";
+import { SAHAM_REALTIME_KEY } from "../model";
 
 const { data, status, error, refresh } = useApi<HargaSahamRealtimeResponse>(
   "/api/v1/master-saham/realtime",
+  { key: SAHAM_REALTIME_KEY },
 );
 </script>
 

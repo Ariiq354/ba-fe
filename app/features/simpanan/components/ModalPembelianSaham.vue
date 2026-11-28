@@ -2,45 +2,55 @@
 import type { FormSubmitEvent } from "@nuxt/ui";
 import type { HargaSaham, PembelianSaham, SaldoSimpanan } from "../model";
 import { apiFetch, useApi } from "~/composables/fetch";
-import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
+import { runSafeRefresh, useToastError, useToastSuccess } from "~/composables/toast";
+import { SAHAM_LATEST_KEY } from "~/features/saham/model";
+import { extractErrorMessage } from "~/utils/error";
 import { formatRupiah } from "~/utils/format";
 import { MAX_INT32 } from "~/utils/validation";
-import { getSaldoSimpananKey } from "../data";
+import { getSaldoSimpananModalKey } from "../data";
 import { setoranSahamSchema, sharePaymentMethodOptions } from "../model";
 
-const props = defineProps<{
+const { userId, memberName, refresh } = defineProps<{
   userId: number;
   memberName: string;
   refresh: (result: { paidFromTabungan: boolean }) => Promise<void>;
 }>();
 const emit = defineEmits<{ close: [] }>();
-const isLoading = ref(false);
+
+const formId = useId();
+const isLoading = shallowRef(false);
 const state = reactive({
-  userId: props.userId,
+  userId,
   metodePembayaran: undefined as PembelianSaham["metodePembayaran"] | undefined,
   jumlahSaham: undefined as number | undefined,
   keterangan: "",
 });
 const usesTabungan = computed(() => state.metodePembayaran === "Tabungan");
+
 const {
   data: price,
   status: priceStatus,
   error: priceError,
   refresh: refreshPrice,
 } = useApi<HargaSaham>("/api/v1/master-saham/latest", {
+  key: SAHAM_LATEST_KEY,
   watch: false,
+  getCachedData: () => undefined,
 });
+
 const {
   data: balance,
   status: balanceStatus,
   error: balanceError,
   refresh: refreshBalance,
 } = useApi<SaldoSimpanan>("/api/v1/simpanan/saldo", {
-  key: getSaldoSimpananKey(props.userId),
-  query: { userId: props.userId },
+  key: getSaldoSimpananModalKey(userId),
+  query: { userId },
   enabled: usesTabungan,
   watch: [usesTabungan],
+  getCachedData: () => undefined,
 });
+
 const estimatedTotal = computed(() => (state.jumlahSaham ?? 0) * (price.value?.hargaJual ?? 0));
 const maxShares = computed(() => {
   const currentPrice = price.value;
@@ -118,7 +128,7 @@ async function onSubmit(event: FormSubmitEvent<PembelianSaham>) {
       : "Transaksi menunggu persetujuan admin.",
   );
   emit("close");
-  await props.refresh({ paidFromTabungan });
+  runSafeRefresh(() => refresh({ paidFromTabungan }));
 }
 </script>
 
@@ -131,7 +141,7 @@ async function onSubmit(event: FormSubmitEvent<PembelianSaham>) {
   >
     <template #body>
       <UForm
-        id="form-pembelian-saham"
+        :id="formId"
         :schema="schema"
         :state="state"
         :disabled="isLoading"
@@ -140,6 +150,7 @@ async function onSubmit(event: FormSubmitEvent<PembelianSaham>) {
       >
         <UAlert
           v-if="priceError"
+          role="alert"
           title="Harga saham belum tersedia"
           description="Coba muat ulang harga saham terbaru."
           color="error"
@@ -159,7 +170,9 @@ async function onSubmit(event: FormSubmitEvent<PembelianSaham>) {
           />
           <template #help>
             <USkeleton v-if="priceStatus === 'pending'" class="h-4 w-40" />
-            <span v-else-if="price">{{ formatRupiah(price.hargaJual) }} per lembar</span>
+            <span v-else-if="price" class="tabular-nums">
+              {{ formatRupiah(price.hargaJual) }} per lembar
+            </span>
           </template>
         </UFormField>
         <UFormField label="Metode pembayaran" name="metodePembayaran" required>
@@ -175,6 +188,7 @@ async function onSubmit(event: FormSubmitEvent<PembelianSaham>) {
         <div v-if="usesTabungan" class="space-y-3">
           <UAlert
             v-if="balanceError"
+            role="alert"
             title="Saldo belum dapat dimuat"
             color="error"
             variant="subtle"
@@ -238,7 +252,7 @@ async function onSubmit(event: FormSubmitEvent<PembelianSaham>) {
         </UButton>
         <UButton
           type="submit"
-          form="form-pembelian-saham"
+          :form="formId"
           class="flex-1 justify-center sm:flex-none"
           :loading="isLoading"
           :disabled="!ready"

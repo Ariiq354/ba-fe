@@ -2,6 +2,14 @@ import type { TableColumn } from "@nuxt/ui";
 import { z } from "zod";
 import { formatRupiah } from "~/utils/format";
 
+export const SHU_LIST_KEY = "shu-list";
+
+export function isConflictError(error: unknown) {
+  const status =
+    error && typeof error === "object" && "statusCode" in error ? Number(error.statusCode) : 0;
+  return status === 409;
+}
+
 export interface Shu {
   tahun: number;
   jumlahShuSaham: number;
@@ -34,7 +42,7 @@ export function generateShuSchema(batasShu: number) {
 export type GenerateShu = z.output<ReturnType<typeof generateShuSchema>>;
 
 export const shuColumns: TableColumn<Shu>[] = [
-  { accessorKey: "tahun", header: "Tahun" },
+  { accessorKey: "tahun", header: "Tahun", meta: { class: { td: "tabular-nums" } } },
   {
     accessorKey: "jumlahShuSaham",
     header: "SHU Saham",

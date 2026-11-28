@@ -2,96 +2,114 @@
 import type { FormSubmitEvent } from "@nuxt/ui";
 import type { PengajuanAngsuran } from "../model";
 import type { PembiayaanOptionsResponse } from "~/features/pembiayaan/model";
-import type { AnggotaOptionsResponse } from "~/features/simpanan/model";
+import InputRupiah from "~/components/input/InputRupiah.vue";
 import { apiFetch, useApi } from "~/composables/fetch";
-import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
+import { runSafeRefresh, useToastError, useToastSuccess } from "~/composables/toast";
+import { useAnggotaOptions, useCurrentActor } from "~/composables/useActorAnggota";
 import { getPembiayaanOptionsKey } from "~/features/pembiayaan/data";
 import { getAnggotaOptions, paymentMethodOptions } from "~/features/simpanan/model";
-import { authClient, can } from "~/utils/auth";
+import { can } from "~/utils/auth";
+import { extractErrorMessage } from "~/utils/error";
 import { MAX_INT32 } from "~/utils/validation";
 import { getAngsuranSchema } from "../model";
 import PemilihPembiayaan from "./PemilihPembiayaan.vue";
 import RingkasanAngsuran from "./RingkasanAngsuran.vue";
 
-const props = defineProps<{
+const { refresh } = defineProps<{
   refresh: (userId: number) => Promise<void>;
 }>();
 const emit = defineEmits<{ close: [] }>();
-const session = authClient.useSession();
-const actorId = computed(() => Number(session.value.data?.user.id));
-const canDelegate = computed(() => can(session.value.data?.user.role, "angsuran", "delegate"));
-const isLoading = ref(false);
+
+const formId = useId();
+const { actorId, actorRole } = useCurrentActor();
+const canDelegate = computed(() => can(actorRole.value, "angsuran", "delegate"));
+const isLoading = shallowRef(false);
+
 const state = reactive({
-  userId: actorId.value,
+  userId: actorId.value as number | undefined,
   pembiayaanId: undefined as number | undefined,
   jumlahPembayaran: undefined as number | undefined,
   metodePembayaran: "Transfer" as PengajuanAngsuran["metodePembayaran"],
   keterangan: "",
 });
+
 watch(
   [actorId, canDelegate],
-  () => {
-    if (!canDelegate.value) state.userId = actorId.value;
+  ([id, delegatable]) => {
+    if (id === undefined) return;
+    if (!delegatable) {
+      if (state.userId !== id) {
+        state.userId = id;
+        state.pembiayaanId = undefined;
+        state.jumlahPembayaran = undefined;
+      }
+    } else if (state.userId === undefined) {
+      state.userId = id;
+    }
   },
-  { flush: "sync", immediate: true },
+  { immediate: true },
 );
-watch(
-  () => state.userId,
-  () => {
-    state.pembiayaanId = undefined;
-    state.jumlahPembayaran = undefined;
-  },
-  { flush: "sync" },
-);
-watch(
-  () => state.pembiayaanId,
-  () => {
-    state.jumlahPembayaran = undefined;
-  },
-  { flush: "sync" },
-);
+
+function onMemberChange() {
+  state.pembiayaanId = undefined;
+  state.jumlahPembayaran = undefined;
+}
+
+function onPembiayaanChange() {
+  state.jumlahPembayaran = undefined;
+}
 
 const {
   data: members,
   status: membersStatus,
   error: membersError,
   refresh: refreshMembers,
-} = useApi<AnggotaOptionsResponse>("/api/v1/pengguna/options");
+} = useAnggotaOptions();
+
 const memberOptions = computed(() => getAnggotaOptions(members.value?.data ?? []));
 const memberReady = computed(
   () =>
     membersStatus.value === "success" &&
+    state.userId !== undefined &&
     memberOptions.value.some((member) => member.value === state.userId && !member.disabled) &&
     (canDelegate.value || state.userId === actorId.value),
 );
+
+const pembiayaanKey = computed(() =>
+  state.userId !== undefined ? getPembiayaanOptionsKey(state.userId) : "pembiayaan-options-empty",
+);
+const pembiayaanQuery = computed(() =>
+  state.userId !== undefined ? { userId: state.userId } : {},
+);
+
 const {
   data: pembiayaan,
   status: pembiayaanStatus,
   error: pembiayaanError,
   refresh: refreshPembiayaan,
 } = useApi<PembiayaanOptionsResponse>("/api/v1/pembiayaan/options", {
-  key: computed(() => getPembiayaanOptionsKey(state.userId)),
-  query: { userId: computed(() => state.userId) },
+  key: pembiayaanKey,
+  query: pembiayaanQuery,
   enabled: memberReady,
   watch: [memberReady],
 });
+
 const pembiayaanOptions = computed(() => (memberReady.value ? (pembiayaan.value?.data ?? []) : []));
 const selectedPembiayaan = computed(() =>
   pembiayaanOptions.value.find((item) => item.id === state.pembiayaanId),
 );
-watch(
-  [pembiayaanOptions, pembiayaanStatus],
-  () => {
-    if (
-      pembiayaanStatus.value === "success" &&
-      state.pembiayaanId !== undefined &&
-      !selectedPembiayaan.value
-    ) {
-      state.pembiayaanId = undefined;
-    }
-  },
-  { flush: "sync" },
-);
+
+watch([pembiayaanOptions, pembiayaanStatus], () => {
+  if (
+    pembiayaanStatus.value === "success" &&
+    state.pembiayaanId !== undefined &&
+    !selectedPembiayaan.value
+  ) {
+    state.pembiayaanId = undefined;
+    state.jumlahPembayaran = undefined;
+  }
+});
+
 const maxAmount = computed(() => Math.min(selectedPembiayaan.value?.sisaTagihan ?? 0, MAX_INT32));
 const schema = computed(() => getAngsuranSchema(selectedPembiayaan.value?.sisaTagihan ?? 0));
 const ready = computed(
@@ -103,14 +121,15 @@ const ready = computed(
 );
 
 async function onSubmit(event: FormSubmitEvent<PengajuanAngsuran>) {
+  const userId = state.userId;
   if (
     isLoading.value ||
     !ready.value ||
+    userId === undefined ||
     event.data.pembiayaanId !== selectedPembiayaan.value?.id ||
     event.data.jumlahPembayaran > maxAmount.value
   )
     return;
-  const userId = state.userId;
   isLoading.value = true;
   try {
     await apiFetch("/api/v1/angsuran", {
@@ -123,13 +142,13 @@ async function onSubmit(event: FormSubmitEvent<PengajuanAngsuran>) {
       "Gagal Mengajukan Angsuran",
       extractErrorMessage(error, "Pengajuan gagal disimpan. Silakan coba lagi."),
     );
-    await Promise.allSettled([props.refresh(userId)]);
+    await Promise.allSettled([refresh(userId)]);
     isLoading.value = false;
     return;
   }
   useToastSuccess("Angsuran Berhasil Diajukan", "Menunggu persetujuan admin.");
   emit("close");
-  await props.refresh(userId);
+  runSafeRefresh(() => refresh(userId));
 }
 </script>
 
@@ -142,7 +161,7 @@ async function onSubmit(event: FormSubmitEvent<PengajuanAngsuran>) {
   >
     <template #body>
       <UForm
-        id="form-angsuran"
+        :id="formId"
         :schema="schema"
         :state="state"
         :disabled="isLoading"
@@ -158,10 +177,12 @@ async function onSubmit(event: FormSubmitEvent<PengajuanAngsuran>) {
             :loading="membersStatus === 'pending'"
             :disabled="membersStatus !== 'success' || isLoading"
             class="w-full"
+            @update:model-value="onMemberChange"
           />
         </UFormField>
         <UAlert
           v-if="membersError"
+          role="alert"
           title="Gagal Memuat Anggota"
           color="error"
           variant="subtle"
@@ -176,10 +197,12 @@ async function onSubmit(event: FormSubmitEvent<PengajuanAngsuran>) {
             :options="pembiayaanOptions"
             :loading="pembiayaanStatus === 'pending'"
             :disabled="!memberReady || pembiayaanStatus !== 'success' || isLoading"
+            @update:model-value="onPembiayaanChange"
           />
         </UFormField>
         <UAlert
           v-if="pembiayaanError && memberReady"
+          role="alert"
           title="Gagal Memuat Pembiayaan"
           color="error"
           variant="subtle"
@@ -191,19 +214,10 @@ async function onSubmit(event: FormSubmitEvent<PengajuanAngsuran>) {
         />
         <RingkasanAngsuran v-else-if="selectedPembiayaan" :ringkasan="selectedPembiayaan" />
         <UFormField label="Nominal Pembayaran" name="jumlahPembayaran" required>
-          <UInputNumber
+          <InputRupiah
             v-model="state.jumlahPembayaran"
-            :min="1"
             :max="maxAmount"
-            :step="1"
-            :increment="false"
-            :decrement="false"
-            :format-options="{ style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }"
             :disabled="!ready || isLoading"
-            locale="id-ID"
-            placeholder="Rp0"
-            disable-wheel-change
-            class="w-full"
           />
         </UFormField>
         <UFormField label="Metode Pembayaran" name="metodePembayaran" required>
@@ -220,17 +234,18 @@ async function onSubmit(event: FormSubmitEvent<PengajuanAngsuran>) {
     </template>
     <template #footer>
       <div class="flex w-full justify-end gap-2">
-        <UButton color="neutral" variant="ghost" :disabled="isLoading" @click="emit('close')"
-          >Batal</UButton
-        >
+        <UButton color="neutral" variant="ghost" :disabled="isLoading" @click="emit('close')">
+          Batal
+        </UButton>
         <UButton
           type="submit"
-          form="form-angsuran"
+          :form="formId"
           icon="i-tabler-send"
           :loading="isLoading"
           :disabled="!ready"
-          >Ajukan</UButton
         >
+          Ajukan
+        </UButton>
       </div>
     </template>
   </UModal>

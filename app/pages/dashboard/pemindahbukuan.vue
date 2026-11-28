@@ -4,7 +4,7 @@ import PemindahbukuanContainer from "~/features/pemindahbukuan/PemindahbukuanCon
 definePageMeta({
   layout: { name: "default", props: { title: "Pemindahbukuan" } },
 });
-useHead({ title: "Pemindahbukuan · Berkah Amanah" });
+useHead({ title: "Pemindahbukuan" });
 </script>
 
 <template>

@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from "@nuxt/ui";
 import type { Pemindahbukuan, PemindahbukuanResponse, TipePemindahbukuan } from "./model";
-import type { AnggotaOptionsResponse, StatusMutasi } from "~/features/simpanan/model";
+import type { StatusMutasi } from "~/features/simpanan/model";
 import InputSearch from "~/components/input/InputSearch.vue";
-import { useApi } from "~/composables/fetch";
 import { openModal } from "~/composables/modal";
-import { usePaginatedRefresh } from "~/composables/pagination";
-import { PAGE_SIZE } from "~/constants";
+import { useAnggotaOptions } from "~/composables/useActorAnggota";
+import { usePaginatedList } from "~/composables/usePaginatedList";
 import { getAnggotaOptions, statusMutasiOptions } from "~/features/simpanan/model";
 import ModalDetailPemindahbukuan from "./components/ModalDetailPemindahbukuan.vue";
 import ModalProsesPemindahbukuan from "./components/ModalProsesPemindahbukuan.vue";
@@ -14,22 +13,12 @@ import TabelPemindahbukuan from "./components/TabelPemindahbukuan.vue";
 import { PEMINDAHBUKUAN_MUTASI_LIST_KEY, refreshPemindahbukuanData } from "./data";
 import { tipePemindahbukuanOptions } from "./model";
 
-const page = ref(1);
-const search = ref("");
-const statusFilter = ref<"all" | StatusMutasi>("all");
-const tipe = ref<"all" | TipePemindahbukuan>("all");
-const selectedUserId = ref<number | "all">("all");
+const search = shallowRef("");
+const statusFilter = shallowRef<"all" | StatusMutasi>("all");
+const tipe = shallowRef<"all" | TipePemindahbukuan>("all");
+const selectedUserId = shallowRef<number | "all">("all");
 const targetUserId = computed(() =>
   selectedUserId.value === "all" ? undefined : selectedUserId.value,
-);
-const limit = PAGE_SIZE;
-
-watch(
-  [search, statusFilter, tipe, targetUserId],
-  () => {
-    page.value = 1;
-  },
-  { flush: "sync" },
 );
 
 const {
@@ -37,29 +26,30 @@ const {
   status: membersStatus,
   error: membersError,
   refresh: refreshMembers,
-} = useApi<AnggotaOptionsResponse>("/api/v1/pengguna/options");
+} = useAnggotaOptions();
+
 const memberOptions = computed(() => [
-  { label: "Semua anggota", value: "all" },
+  { label: "Semua anggota", value: "all" as const },
   ...getAnggotaOptions(members.value?.data ?? []),
 ]);
-const tipeOptions = [{ label: "Semua jenis", value: "all" }, ...tipePemindahbukuanOptions];
-const { data, status, error, refresh } = useApi<PemindahbukuanResponse>("/api/v1/pemindahbukuan", {
-  key: PEMINDAHBUKUAN_MUTASI_LIST_KEY,
-  query: {
-    page,
-    limit,
-    search,
-    status: statusFilter,
-    tipePemindahbukuan: tipe,
-    userId: targetUserId,
-  },
-});
-const total = computed(() => data.value?.total ?? 0);
+const tipeOptions = [{ label: "Semua jenis", value: "all" as const }, ...tipePemindahbukuanOptions];
 
-const refreshList = usePaginatedRefresh({ page, total, error, limit, refresh });
+const { page, data, status, error, total, refreshList } = usePaginatedList<PemindahbukuanResponse>(
+  "/api/v1/pemindahbukuan",
+  {
+    key: PEMINDAHBUKUAN_MUTASI_LIST_KEY,
+    query: () => ({
+      search: search.value,
+      status: statusFilter.value,
+      tipePemindahbukuan: tipe.value,
+      userId: targetUserId.value,
+    }),
+    filters: [search, statusFilter, tipe, targetUserId],
+  },
+);
 
 function refreshAfterChange(userIds: number[]) {
-  return refreshPemindahbukuanData(userIds, refreshList);
+  return refreshPemindahbukuanData(userIds, refreshList, PEMINDAHBUKUAN_MUTASI_LIST_KEY);
 }
 
 function viewTransfer(transfer: Pemindahbukuan) {
@@ -90,16 +80,16 @@ function getDropdownItems(transfer: Pemindahbukuan): DropdownMenuItem[] {
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div class="min-w-0 space-y-6">
     <div>
-      <h1 class="text-2xl font-semibold text-highlighted">Daftar Pemindahbukuan</h1>
+      <h2 class="text-2xl font-semibold text-highlighted">Daftar Pemindahbukuan</h2>
       <p class="mt-1 text-sm text-muted">
         Lihat semua mutasi pemindahbukuan dan tinjau pengajuan yang menunggu persetujuan untuk
         disetujui atau ditolak.
       </p>
     </div>
     <UCard>
-      <div class="space-y-4">
+      <div class="min-w-0 space-y-4">
         <div class="flex flex-col gap-3 lg:flex-row">
           <InputSearch
             v-model="search"
@@ -132,6 +122,7 @@ function getDropdownItems(transfer: Pemindahbukuan): DropdownMenuItem[] {
         </div>
         <UAlert
           v-if="membersError"
+          role="alert"
           title="Gagal Memuat Pilihan Anggota"
           color="error"
           variant="subtle"
@@ -139,6 +130,7 @@ function getDropdownItems(transfer: Pemindahbukuan): DropdownMenuItem[] {
         />
         <UAlert
           v-if="error"
+          role="alert"
           title="Gagal Memuat Mutasi Pemindahbukuan"
           description="Data transaksi belum dapat dimuat. Silakan coba lagi."
           color="error"

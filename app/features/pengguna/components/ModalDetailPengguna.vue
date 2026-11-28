@@ -1,18 +1,21 @@
 <script setup lang="ts">
 import type { Pengguna, VerifikasiPenggunaResponse } from "../model";
 import { apiFetch, getImageUrl } from "~/composables/fetch";
-import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
+import { runSafeRefresh, useToastError, useToastSuccess } from "~/composables/toast";
+import { clearAnggotaOptionsCache } from "~/composables/useActorAnggota";
 import { formatIsoDate } from "~/utils/date";
+import { extractErrorMessage } from "~/utils/error";
 import { formatPenggunaRole, getPenggunaStatus } from "../model";
 
-const props = defineProps<{
+const { pengguna, refresh } = defineProps<{
   pengguna: Pengguna;
   refresh: () => Promise<void>;
 }>();
 const emit = defineEmits<{ close: [] }>();
-const isLoading = ref(false);
-const canVerify = computed(() => getPenggunaStatus(props.pengguna) === "pending");
-const imageSrc = computed(() => getImageUrl(props.pengguna.image));
+
+const isLoading = shallowRef(false);
+const canVerify = computed(() => getPenggunaStatus(pengguna) === "pending");
+const imageSrc = computed(() => getImageUrl(pengguna.image));
 
 async function onVerify() {
   if (isLoading.value || !canVerify.value) return;
@@ -21,7 +24,7 @@ async function onVerify() {
   let result: VerifikasiPenggunaResponse;
   try {
     result = await apiFetch<VerifikasiPenggunaResponse>(
-      `/api/v1/pengguna/${props.pengguna.id}/verifikasi`,
+      `/api/v1/pengguna/${pengguna.id}/verifikasi`,
       {
         method: "PATCH",
       },
@@ -35,12 +38,13 @@ async function onVerify() {
     return;
   }
 
+  clearAnggotaOptionsCache();
   useToastSuccess(
     "Pengguna Berhasil Diverifikasi",
-    `${props.pengguna.name} · Nomor anggota: ${result.noAnggota}`,
+    `${pengguna.name} · Nomor anggota: ${result.noAnggota}`,
   );
   emit("close");
-  await props.refresh();
+  runSafeRefresh(refresh);
 }
 </script>
 
@@ -60,30 +64,47 @@ async function onVerify() {
       <div class="space-y-5">
         <div class="flex items-center gap-4">
           <div class="relative shrink-0">
-            <UAvatar
-              :src="imageSrc"
-              :alt="pengguna.name"
-              size="3xl"
-              :ui="{
-                root: 'flex size-24 rounded-xl ring ring-default',
-                image: 'rounded-xl object-cover',
-              }"
-            />
             <a
               v-if="imageSrc"
               :href="imageSrc"
               target="_blank"
               rel="noopener noreferrer"
               :aria-label="`Lihat foto penuh ${pengguna.name}`"
-              title="Lihat foto penuh"
-              class="absolute inset-0 rounded-xl transition-colors hover:bg-black/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+              class="group relative block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
             >
+              <UAvatar
+                :src="imageSrc"
+                alt=""
+                size="3xl"
+                width="96"
+                height="96"
+                :ui="{
+                  root: 'flex size-24 rounded-xl ring ring-default',
+                  image: 'rounded-xl object-cover',
+                }"
+              />
               <span
+                aria-hidden="true"
+                class="pointer-events-none absolute inset-0 rounded-xl transition-colors group-hover:bg-black/10"
+              />
+              <span
+                aria-hidden="true"
                 class="absolute right-1.5 bottom-1.5 flex size-6 items-center justify-center rounded-md bg-default/90 text-highlighted shadow-sm"
               >
                 <UIcon name="i-tabler-arrows-maximize" class="size-3.5" />
               </span>
             </a>
+            <UAvatar
+              v-else
+              :alt="pengguna.name"
+              size="3xl"
+              width="96"
+              height="96"
+              :ui="{
+                root: 'flex size-24 rounded-xl ring ring-default',
+                image: 'rounded-xl object-cover',
+              }"
+            />
           </div>
           <div class="min-w-0 flex-1">
             <p class="text-xl leading-tight font-semibold text-highlighted wrap-break-word">
@@ -107,7 +128,7 @@ async function onVerify() {
             <dl class="space-y-4 text-sm">
               <div class="space-y-1">
                 <dt class="text-muted">Nomor HP</dt>
-                <dd class="font-medium text-highlighted wrap-break-word">
+                <dd class="font-medium text-highlighted tabular-nums wrap-break-word">
                   {{ pengguna.noHp || "Belum tersedia" }}
                 </dd>
               </div>
@@ -115,7 +136,7 @@ async function onVerify() {
                 <dt class="text-muted">Nomor Anggota</dt>
                 <dd
                   v-if="pengguna.noAnggota"
-                  class="font-mono font-medium text-highlighted wrap-break-word"
+                  class="font-mono font-medium text-highlighted tabular-nums wrap-break-word"
                 >
                   {{ pengguna.noAnggota }}
                 </dd>
@@ -134,8 +155,10 @@ async function onVerify() {
               </div>
               <div class="space-y-1">
                 <dt class="text-muted">Tanggal Daftar</dt>
-                <dd class="font-medium text-highlighted">
-                  {{ formatIsoDate(pengguna.createdAt) }}
+                <dd class="font-medium text-highlighted tabular-nums">
+                  <time :datetime="pengguna.createdAt">{{
+                    formatIsoDate(pengguna.createdAt)
+                  }}</time>
                 </dd>
               </div>
             </dl>

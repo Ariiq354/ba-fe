@@ -116,6 +116,8 @@ export const jenisSimpananOptions = [
   { label: "Tabungan", value: "tabungan" },
   { label: "Saham", value: "saham" },
 ];
+export const pengajuanJenisList: readonly JenisPengajuan[] = ["tabungan", "saham", "penarikan"];
+
 export const pengajuanLabels = {
   tabungan: {
     title: "Setor Tabungan",
@@ -142,9 +144,10 @@ export function getAnggotaOptions(anggota: AnggotaSimpanan[]) {
 // Rows must come from the backend's access-scoped mutasi list.
 export function canCancelMutasi(
   mutasi: Pick<MutasiSimpanan, "statusApproved" | "userId" | "createdBy">,
-  actorId: number,
+  actorId: number | undefined,
 ) {
   return (
+    actorId !== undefined &&
     mutasi.statusApproved === "pending" &&
     (mutasi.userId === actorId || mutasi.createdBy === actorId)
   );
@@ -155,6 +158,7 @@ export const mutasiColumns: TableColumn<MutasiSimpanan>[] = [
   {
     accessorKey: "tanggalTransaksi",
     header: "Tanggal",
+    meta: { class: { td: "tabular-nums" } },
     cell: ({ row }) => formatDate(row.original.tanggalTransaksi),
   },
   { accessorKey: "memberName", header: "Anggota" },

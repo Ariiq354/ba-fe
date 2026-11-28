@@ -105,6 +105,15 @@ export async function getSessionCached(force = false): Promise<SessionData> {
 type RoleName = keyof typeof roles;
 type Resource = keyof typeof statement;
 type Action<R extends Resource> = (typeof statement)[R][number];
+type PermissionRequest = Parameters<
+  AppAuthClient["admin"]["checkRolePermission"]
+>[0]["permissions"];
+
+export function parseUserId(id: string | number | null | undefined): number | undefined {
+  if (id === null || id === undefined || id === "") return undefined;
+  const parsed = Number(id);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : undefined;
+}
 
 function isRegisteredRole(role: string): role is RoleName {
   return Object.hasOwn(roles, role);
@@ -123,10 +132,11 @@ export function can<R extends Resource>(
   resource: R,
   action: Action<R>,
 ) {
+  const permissions: PermissionRequest = { [resource]: [action] };
   return parseRoles(role).some((roleName) =>
     authClient.admin.checkRolePermission({
       role: roleName,
-      permissions: { [resource]: [action] } as any,
+      permissions,
     }),
   );
 }

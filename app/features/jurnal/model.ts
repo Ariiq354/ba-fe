@@ -1,5 +1,4 @@
 import type { TableColumn } from "@nuxt/ui";
-import type { Akun } from "~/features/akun/model";
 import { z } from "zod";
 import { formatDate, getJakartaDate } from "~/utils/date";
 import { formatRupiah } from "~/utils/format";
@@ -88,7 +87,6 @@ export interface JurnalDetail {
 
 export type Jurnal = JurnalHeader & { details: JurnalDetail[] };
 export type JurnalSummary = Jurnal & {
-  users: Pick<JurnalDetail, "userId" | "userName">[];
   totalDebit: number;
   totalKredit: number;
 };
@@ -97,8 +95,6 @@ export interface JurnalResponse {
   total: number;
   data: Jurnal[];
 }
-
-export type JurnalAkun = Pick<Akun, "id" | "kodeAkun" | "namaAkun" | "isActive">;
 
 export interface JurnalFormRow {
   key: number;
@@ -129,14 +125,9 @@ export function initJurnalFormdata() {
 
 export function getJurnalSummaries(journals: Jurnal[]): JurnalSummary[] {
   return journals.map((journal) => {
-    const users = new Map<number, Pick<JurnalDetail, "userId" | "userName">>();
-    for (const detail of journal.details) {
-      users.set(detail.userId, { userId: detail.userId, userName: detail.userName });
-    }
     const totals = getJurnalTotals(journal.details);
     return {
       ...journal,
-      users: [...users.values()],
       totalDebit: totals.debit,
       totalKredit: totals.kredit,
     };
@@ -148,6 +139,7 @@ export const jurnalColumns: TableColumn<JurnalSummary>[] = [
   {
     accessorKey: "tanggalTransaksi",
     header: "Tanggal",
+    meta: { class: { td: "tabular-nums" } },
     cell: ({ row }) => formatDate(row.original.tanggalTransaksi),
   },
   {

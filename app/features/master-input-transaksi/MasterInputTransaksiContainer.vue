@@ -3,42 +3,37 @@ import type { MasterInputTransaksi, MasterInputTransaksiResponse, StatusFilter }
 import InputSearch from "~/components/input/InputSearch.vue";
 import ModalConfirmDelete from "~/components/modal/ModalConfirmDelete.vue";
 import DataTable from "~/components/table/DataTable.vue";
-import { useApi } from "~/composables/fetch";
 import { openModal } from "~/composables/modal";
-import { usePaginatedRefresh } from "~/composables/pagination";
-import { PAGE_SIZE } from "~/constants";
+import { usePaginatedList } from "~/composables/usePaginatedList";
+import { clearJurnalTemplateOptionsCache } from "~/features/jurnal/data";
 import ModalMasterInputTransaksi from "./components/ModalMasterInputTransaksi.vue";
-import { masterInputTransaksiColumns, statusFilterOptions } from "./model";
+import {
+  MASTER_INPUT_TRANSAKSI_LIST_KEY,
+  masterInputTransaksiColumns,
+  statusFilterOptions,
+} from "./model";
 
-const page = ref(1);
-const search = ref("");
-const statusFilter = ref<StatusFilter>("all");
-const limit = PAGE_SIZE;
+const search = shallowRef("");
+const statusFilter = shallowRef<StatusFilter>("all");
 
-watch(
-  [search, statusFilter],
-  () => {
-    page.value = 1;
-  },
-  { flush: "sync" },
-);
-
-const query = computed(() => ({
-  page: page.value,
-  limit,
-  search: search.value,
-  ...(statusFilter.value === "all" ? {} : { isActive: statusFilter.value === "active" }),
-}));
-const { data, status, error, refresh } = useApi<MasterInputTransaksiResponse>(
-  "/api/v1/master-input-transaksi",
-  { query },
-);
-const total = computed(() => data.value?.total ?? 0);
-const refreshList = usePaginatedRefresh({ page, total, error, limit, refresh });
+const { page, data, status, error, total, refreshList } =
+  usePaginatedList<MasterInputTransaksiResponse>("/api/v1/master-input-transaksi", {
+    key: MASTER_INPUT_TRANSAKSI_LIST_KEY,
+    query: () => ({
+      search: search.value,
+      ...(statusFilter.value === "all" ? {} : { isActive: statusFilter.value === "active" }),
+    }),
+    filters: [search, statusFilter],
+  });
 const isFiltered = computed(() => !!search.value || statusFilter.value !== "all");
 
+async function refreshAfterMutation() {
+  clearJurnalTemplateOptionsCache();
+  await refreshList();
+}
+
 function openForm(template?: MasterInputTransaksi) {
-  openModal(ModalMasterInputTransaksi, { template, refresh: refreshList });
+  openModal(ModalMasterInputTransaksi, { template, refresh: refreshAfterMutation });
 }
 
 function deleteTemplates(ids: number[]) {
@@ -47,16 +42,16 @@ function deleteTemplates(ids: number[]) {
     description: `Hapus ${ids.length} master input yang dipilih?`,
     path: "/api/v1/master-input-transaksi",
     body: { ids },
-    refresh: refreshList,
+    refresh: refreshAfterMutation,
   });
 }
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div class="min-w-0 space-y-6">
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <h1 class="text-2xl font-semibold text-highlighted">Master Input</h1>
+        <h2 class="text-2xl font-semibold text-highlighted">Master Input</h2>
         <p class="mt-1 text-sm text-muted">
           Kelola template transaksi dan pasangan akun debit–kredit.
         </p>
@@ -80,6 +75,7 @@ function deleteTemplates(ids: number[]) {
 
         <UAlert
           v-if="error"
+          role="alert"
           title="Gagal Memuat Master Input"
           description="Silakan coba lagi."
           color="error"

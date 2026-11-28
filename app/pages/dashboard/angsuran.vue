@@ -4,7 +4,7 @@ import AngsuranContainer from "~/features/angsuran/AngsuranContainer.vue";
 definePageMeta({
   layout: { name: "default", props: { title: "Angsuran" } },
 });
-useHead({ title: "Angsuran · Berkah Amanah" });
+useHead({ title: "Angsuran" });
 </script>
 
 <template>

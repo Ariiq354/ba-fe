@@ -5,31 +5,32 @@ interface WilayahResponse {
   data: Record<string, string>[];
 }
 
-const props = defineProps<{
-  endpoint: string;
-  cachePrefix: string;
-  parentParam: string;
-  parentId?: string;
-  labelKey: string;
-  placeholder: string;
-  disabled?: boolean;
-}>();
+const { endpoint, cachePrefix, parentParam, parentId, labelKey, placeholder, disabled } =
+  defineProps<{
+    endpoint: string;
+    cachePrefix: string;
+    parentParam: string;
+    parentId?: string;
+    labelKey: string;
+    placeholder: string;
+    disabled?: boolean;
+  }>();
 
 const selected = defineModel<string>();
 
-const nuxtApp = useNuxtApp();
-const { data, status, execute } = useApi<WilayahResponse>(props.endpoint, {
-  key: computed(() => `${props.cachePrefix}-options-${props.parentId ?? ""}`),
-  query: computed(() => ({ [props.parentParam]: props.parentId })),
-  immediate: Boolean(props.parentId),
+const { data, status, execute } = useApi<WilayahResponse>(() => endpoint, {
+  key: computed(() => `${cachePrefix}-options-${parentId ?? ""}`),
+  query: computed(() => ({ [parentParam]: parentId })),
+  immediate: Boolean(parentId),
   watch: false,
-  getCachedData: (key) => {
-    return nuxtApp.payload.data[key] || nuxtApp.static.data[key];
+  getCachedData: (key, nuxtApp, ctx) => {
+    if (ctx.cause === "refresh:manual" || ctx.cause === "refresh:hook") return undefined;
+    return nuxtApp.payload.data[key] ?? nuxtApp.static.data[key];
   },
 });
 
 watch(
-  () => props.parentId,
+  () => parentId,
   (newVal, oldVal) => {
     if (oldVal !== undefined && newVal !== oldVal) {
       selected.value = undefined;

@@ -2,12 +2,18 @@ import type { TableColumn } from "@nuxt/ui";
 import { z } from "zod";
 import { formatTimestamp } from "~/utils/date";
 import { formatRupiah } from "~/utils/format";
+import { MAX_INT32 } from "~/utils/validation";
+
+export const SAHAM_LIST_KEY = "master-saham-list";
+export const SAHAM_LATEST_KEY = "master-saham-latest";
+export const SAHAM_REALTIME_KEY = "master-saham-realtime";
 
 export const sahamSchema = z.object({
   hargaJual: z
     .number("Harga jual wajib diisi")
     .int("Harga jual harus berupa bilangan bulat")
-    .min(1, "Harga jual minimal Rp1"),
+    .min(1, "Harga jual minimal Rp1")
+    .max(MAX_INT32, "Harga jual maksimal Rp2.147.483.647"),
 });
 
 export type SahamSchema = z.output<typeof sahamSchema>;
@@ -28,14 +34,11 @@ export interface HargaSahamRealtimeResponse {
   hargaRealtime: number | null;
 }
 
-export const initSahamFormdata: Partial<SahamSchema> = {
-  hargaJual: undefined,
-};
-
 export const sahamColumns: TableColumn<Saham>[] = [
   {
     accessorKey: "createdAt",
     header: "Tanggal Penetapan",
+    meta: { class: { td: "tabular-nums" } },
     cell: ({ row }) => formatTimestamp(row.original.createdAt),
   },
   {

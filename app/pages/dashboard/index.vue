@@ -11,7 +11,7 @@ definePageMeta({
 });
 
 useHead({
-  title: "Beranda · Berkah Amanah",
+  title: "Beranda",
 });
 </script>
 

@@ -12,11 +12,11 @@ defineProps<{
   disabled?: boolean;
 }>();
 
-const nuxtApp = useNuxtApp();
 const { data, status } = useApi<Provinsi>("/api/v1/wilayah/provinsi", {
   key: "provinsi-options",
-  getCachedData: (key) => {
-    return nuxtApp.payload.data[key] || nuxtApp.static.data[key];
+  getCachedData: (key, nuxtApp, ctx) => {
+    if (ctx.cause === "refresh:manual" || ctx.cause === "refresh:hook") return undefined;
+    return nuxtApp.payload.data[key] ?? nuxtApp.static.data[key];
   },
 });
 

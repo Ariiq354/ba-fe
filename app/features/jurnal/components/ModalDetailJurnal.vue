@@ -4,9 +4,10 @@ import { formatDate } from "~/utils/date";
 import { formatRupiah } from "~/utils/format";
 import { getJurnalTotals, jurnalDetailColumns } from "../model";
 
-const props = defineProps<{ jurnal: Jurnal }>();
+const { jurnal } = defineProps<{ jurnal: Jurnal }>();
 const emit = defineEmits<{ close: [] }>();
-const totals = computed(() => getJurnalTotals(props.jurnal.details));
+const detailHeadingId = useId();
+const totals = computed(() => getJurnalTotals(jurnal.details));
 const isBalanced = computed(() => totals.value.debit === totals.value.kredit);
 const difference = computed(() => Math.abs(totals.value.debit - totals.value.kredit));
 </script>
@@ -36,8 +37,12 @@ const difference = computed(() => Math.abs(totals.value.debit - totals.value.kre
               </p>
             </div>
             <div class="flex items-center gap-2 text-sm text-toned sm:pt-1">
-              <UIcon name="i-tabler-calendar" class="size-4 shrink-0 text-muted" />
-              <time :datetime="jurnal.tanggalTransaksi">{{
+              <UIcon
+                name="i-tabler-calendar"
+                class="size-4 shrink-0 text-muted"
+                aria-hidden="true"
+              />
+              <time :datetime="jurnal.tanggalTransaksi" class="tabular-nums">{{
                 formatDate(jurnal.tanggalTransaksi)
               }}</time>
             </div>
@@ -53,13 +58,13 @@ const difference = computed(() => Math.abs(totals.value.debit - totals.value.kre
         </section>
 
         <dl class="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6">
-          <div class="border-l-2 border-primary pl-4">
+          <div class="border-s-2 border-primary ps-4">
             <dt class="text-sm text-muted">Total Debit</dt>
             <dd class="mt-1 text-2xl font-semibold tracking-tight text-highlighted tabular-nums">
               {{ formatRupiah(totals.debit) }}
             </dd>
           </div>
-          <div class="border-l-2 border-accented pl-4">
+          <div class="border-s-2 border-accented ps-4">
             <dt class="text-sm text-muted">Total Kredit</dt>
             <dd class="mt-1 text-2xl font-semibold tracking-tight text-highlighted tabular-nums">
               {{ formatRupiah(totals.kredit) }}
@@ -67,8 +72,8 @@ const difference = computed(() => Math.abs(totals.value.debit - totals.value.kre
           </div>
         </dl>
 
-        <section aria-labelledby="jurnal-detail-heading" class="space-y-3">
-          <h3 id="jurnal-detail-heading" class="text-sm font-semibold text-highlighted">
+        <section :aria-labelledby="detailHeadingId" class="space-y-3">
+          <h3 :id="detailHeadingId" class="text-sm font-semibold text-highlighted">
             Rincian Pencatatan
           </h3>
           <UTable
@@ -78,7 +83,7 @@ const difference = computed(() => Math.abs(totals.value.debit - totals.value.kre
             class="max-h-[min(24rem,50vh)] overflow-auto rounded-lg border border-accented"
             :ui="{ th: 'text-muted font-medium', td: 'text-highlighted' }"
             tabindex="0"
-            aria-labelledby="jurnal-detail-heading"
+            :aria-labelledby="detailHeadingId"
           >
             <template #kodeAkun-cell="{ row }">
               <span class="rounded-md bg-muted px-2 py-1 font-mono text-xs text-toned">{{
@@ -91,8 +96,6 @@ const difference = computed(() => Math.abs(totals.value.debit - totals.value.kre
             <template #userName-cell="{ row }">
               <span class="text-muted">{{ row.original.userName || "—" }}</span>
             </template>
-            <template #debit-header><span class="block text-right">Debit</span></template>
-            <template #kredit-header><span class="block text-right">Kredit</span></template>
             <template #debit-cell="{ row }">
               <span
                 class="block text-right tabular-nums"
@@ -110,7 +113,7 @@ const difference = computed(() => Math.abs(totals.value.debit - totals.value.kre
               </span>
             </template>
           </UTable>
-          <p v-if="!isBalanced" class="text-right text-sm text-warning">
+          <p v-if="!isBalanced" role="alert" class="text-right text-sm text-warning">
             Selisih debit dan kredit:
             <span class="font-medium tabular-nums">{{ formatRupiah(difference) }}</span>
           </p>
@@ -119,7 +122,7 @@ const difference = computed(() => Math.abs(totals.value.debit - totals.value.kre
     </template>
     <template #footer>
       <div class="flex w-full justify-end">
-        <UButton color="neutral" variant="outline" @click="emit('close')"> Tutup </UButton>
+        <UButton color="neutral" variant="ghost" @click="emit('close')"> Tutup </UButton>
       </div>
     </template>
   </UModal>

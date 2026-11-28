@@ -3,12 +3,13 @@ import type { MonitoringSimpanan } from "./model";
 import SelectKelompok from "~/components/select/SelectKelompok.vue";
 import DataTable from "~/components/table/DataTable.vue";
 import { useApi } from "~/composables/fetch";
-import { monitoringSimpananColumns } from "./model";
+import { MONITORING_SIMPANAN_KEY, monitoringSimpananColumns } from "./model";
 
-const idKelompok = ref<number>();
+const idKelompok = shallowRef<number>();
 const { data, status, error, refresh } = useApi<{ data: MonitoringSimpanan[] }>(
   "/api/v1/simpanan/monitoring",
   {
+    key: MONITORING_SIMPANAN_KEY,
     query: { idKelompok },
   },
 );
@@ -16,10 +17,10 @@ const { data, status, error, refresh } = useApi<{ data: MonitoringSimpanan[] }>(
 
 <template>
   <div class="min-w-0 space-y-6">
-    <h1 class="text-2xl font-semibold text-highlighted">Monitoring Simpanan</h1>
+    <h2 class="text-2xl font-semibold text-highlighted">Monitoring Simpanan</h2>
     <div class="flex flex-wrap items-end gap-3">
       <UFormField label="Kelompok" class="w-full sm:max-w-xs">
-        <SelectKelompok v-model="idKelompok" aria-label="Filter kelompok simpanan" class="w-full" />
+        <SelectKelompok v-model="idKelompok" class="w-full" />
       </UFormField>
       <UButton
         v-if="idKelompok !== undefined"
@@ -34,6 +35,7 @@ const { data, status, error, refresh } = useApi<{ data: MonitoringSimpanan[] }>(
     <UCard class="min-w-0">
       <UAlert
         v-if="error"
+        role="alert"
         title="Gagal Memuat Monitoring Simpanan"
         color="error"
         variant="subtle"
@@ -41,7 +43,7 @@ const { data, status, error, refresh } = useApi<{ data: MonitoringSimpanan[] }>(
       />
       <DataTable
         v-else
-        :data="status === 'success' ? (data?.data ?? []) : []"
+        :data="data?.data ?? []"
         :columns="monitoringSimpananColumns"
         :loading="status === 'pending'"
         enumerate

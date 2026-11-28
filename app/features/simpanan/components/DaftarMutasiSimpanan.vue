@@ -1,20 +1,18 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from "@nuxt/ui";
-import type {
-  AnggotaOptionsResponse,
-  MutasiResponse,
-  MutasiScope,
-  MutasiSimpanan,
-  StatusMutasi,
-} from "../model";
+import type { MutasiResponse, MutasiScope, MutasiSimpanan, StatusMutasi } from "../model";
 import InputSearch from "~/components/input/InputSearch.vue";
 import DataTable from "~/components/table/DataTable.vue";
-import { useApi } from "~/composables/fetch";
 import { openModal } from "~/composables/modal";
-import { usePaginatedRefresh } from "~/composables/pagination";
-import { PAGE_SIZE } from "~/constants";
-import { authClient } from "~/utils/auth";
-import { APPROVAL_SIMPANAN_PENDING_KEY } from "../data";
+import { useAnggotaOptions, useCurrentActor } from "~/composables/useActorAnggota";
+import { usePaginatedList } from "~/composables/usePaginatedList";
+import { MONITORING_SIMPANAN_KEY } from "~/features/monitoring/model";
+import {
+  APPROVAL_SIMPANAN_PENDING_KEY,
+  getSaldoSimpananKey,
+  SIMPANAN_MUTASI_MEMBER_KEY,
+  SIMPANAN_MUTASI_MEMBERS_KEY,
+} from "../data";
 import {
   canCancelMutasi,
   getAnggotaOptions,
@@ -27,73 +25,82 @@ import {
 import ModalDetailMutasi from "./ModalDetailMutasi.vue";
 import ModalProsesMutasi from "./ModalProsesMutasi.vue";
 
-const props = defineProps<{ scope: MutasiScope; userId?: number }>();
-const emit = defineEmits<{ changed: [] }>();
-const page = ref(1);
-const search = ref("");
-const statusFilter = ref<"all" | StatusMutasi>("all");
-const jenisSimpanan = ref<"all" | "tabungan" | "saham">("all");
-const jenisTransaksi = ref<"all" | "setoran" | "penarikan">("all");
-const selectedUserId = ref<number | "all">("all");
-const limit = PAGE_SIZE;
-const session = authClient.useSession();
-const actorId = computed(() => Number(session.value.data?.user.id));
+const { scope, userId } = defineProps<{ scope: MutasiScope; userId?: number }>();
+
+const { actorId } = useCurrentActor();
+const search = shallowRef("");
+const statusFilter = shallowRef<"all" | StatusMutasi>("all");
+const jenisSimpanan = shallowRef<"all" | "tabungan" | "saham">("all");
+const jenisTransaksi = shallowRef<"all" | "setoran" | "penarikan">("all");
+const selectedUserId = shallowRef<number | "all">("all");
 
 const {
   data: members,
   status: membersStatus,
   error: membersError,
   refresh: refreshMembers,
-} = useApi<AnggotaOptionsResponse>("/api/v1/pengguna/options", {
-  immediate: props.scope === "members",
-  watch: false,
+} = useAnggotaOptions({
+  enabled: () => scope === "members",
 });
+
 const memberOptions = computed(() => [
-  { label: "Semua anggota", value: "all" },
+  { label: "Semua anggota", value: "all" as const },
   ...getAnggotaOptions(members.value?.data ?? []),
 ]);
+
 const targetUserId = computed(() =>
-  props.scope === "member"
-    ? props.userId
-    : selectedUserId.value === "all"
-      ? undefined
-      : selectedUserId.value,
+  scope === "member" ? userId : selectedUserId.value === "all" ? undefined : selectedUserId.value,
+);
+
+const listKey = computed(() =>
+  scope === "member" ? SIMPANAN_MUTASI_MEMBER_KEY : SIMPANAN_MUTASI_MEMBERS_KEY,
+);
+
+const { page, data, status, error, total, refreshList } = usePaginatedList<MutasiResponse>(
+  "/api/v1/simpanan/mutasi",
+  {
+    key: listKey,
+    query: () => ({
+      search: search.value,
+      status: statusFilter.value,
+      jenisSimpanan: jenisSimpanan.value,
+      jenisTransaksi: jenisTransaksi.value,
+      userId: targetUserId.value,
+    }),
+    filters: [search, statusFilter, jenisSimpanan, jenisTransaksi, targetUserId],
+  },
 );
 
 watch(
-  [search, statusFilter, jenisSimpanan, jenisTransaksi, targetUserId],
+  () => userId,
   () => {
-    page.value = 1;
+    if (scope !== "member") return;
+    search.value = "";
+    statusFilter.value = "all";
+    jenisSimpanan.value = "all";
+    jenisTransaksi.value = "all";
   },
-  { flush: "sync" },
 );
 
-const { data, status, error, refresh } = useApi<MutasiResponse>("/api/v1/simpanan/mutasi", {
-  query: {
-    page,
-    limit,
-    search,
-    status: statusFilter,
-    jenisSimpanan,
-    jenisTransaksi,
-    userId: targetUserId,
-  },
-});
-const total = computed(() => data.value?.total ?? 0);
 const columns = computed(() =>
-  props.scope === "member"
+  scope === "member"
     ? mutasiColumns.filter(
         (column) => !("accessorKey" in column && column.accessorKey === "memberName"),
       )
     : mutasiColumns,
 );
 
-const refreshList = usePaginatedRefresh({ page, total, error, limit, refresh });
-defineExpose({ refreshList });
-
-async function refreshAfterChange() {
-  await Promise.all([refreshList(), refreshNuxtData(APPROVAL_SIMPANAN_PENDING_KEY)]);
-  emit("changed");
+async function refreshAfterChange(mutasiUserId: number) {
+  const siblingKey = scope === "member" ? SIMPANAN_MUTASI_MEMBERS_KEY : SIMPANAN_MUTASI_MEMBER_KEY;
+  await Promise.all([
+    refreshList(),
+    refreshNuxtData([
+      siblingKey,
+      APPROVAL_SIMPANAN_PENDING_KEY,
+      MONITORING_SIMPANAN_KEY,
+      getSaldoSimpananKey(mutasiUserId),
+    ]),
+  ]);
 }
 
 function viewMutasi(mutasi: MutasiSimpanan) {
@@ -103,8 +110,8 @@ function viewMutasi(mutasi: MutasiSimpanan) {
 function processMutasi(mutasi: MutasiSimpanan, action: "approve" | "reject" | "cancel") {
   if (status.value === "pending" || mutasi.statusApproved !== "pending") return;
   if (action === "cancel") {
-    if (props.scope !== "member" || !canCancelMutasi(mutasi, actorId.value)) return;
-  } else if (props.scope !== "members") {
+    if (scope !== "member" || !canCancelMutasi(mutasi, actorId.value)) return;
+  } else if (scope !== "members") {
     return;
   }
   openModal(ModalProsesMutasi, { mutasi, action, refresh: refreshAfterChange });
@@ -113,7 +120,7 @@ function processMutasi(mutasi: MutasiSimpanan, action: "approve" | "reject" | "c
 function getDropdownItems(mutasi: MutasiSimpanan): DropdownMenuItem[] {
   if (mutasi.statusApproved !== "pending") return [];
   const items: DropdownMenuItem[] = [];
-  if (props.scope === "members") {
+  if (scope === "members") {
     items.push(
       {
         label: "Setujui",
@@ -128,7 +135,7 @@ function getDropdownItems(mutasi: MutasiSimpanan): DropdownMenuItem[] {
       },
     );
   }
-  if (props.scope === "member" && canCancelMutasi(mutasi, actorId.value)) {
+  if (scope === "member" && canCancelMutasi(mutasi, actorId.value)) {
     items.push({
       label: "Batalkan Pengajuan",
       icon: "i-tabler-ban",
@@ -142,7 +149,7 @@ function getDropdownItems(mutasi: MutasiSimpanan): DropdownMenuItem[] {
 
 <template>
   <UCard>
-    <div class="space-y-4">
+    <div class="min-w-0 space-y-4">
       <div class="flex flex-col gap-3 lg:flex-row">
         <InputSearch
           v-model="search"
@@ -182,6 +189,7 @@ function getDropdownItems(mutasi: MutasiSimpanan): DropdownMenuItem[] {
       </div>
       <UAlert
         v-if="scope === 'members' && membersError"
+        role="alert"
         title="Gagal Memuat Pilihan Anggota"
         color="error"
         variant="subtle"
@@ -189,6 +197,7 @@ function getDropdownItems(mutasi: MutasiSimpanan): DropdownMenuItem[] {
       />
       <UAlert
         v-if="error"
+        role="alert"
         title="Gagal Memuat Mutasi Simpanan"
         description="Data transaksi belum dapat dimuat. Silakan coba lagi."
         color="error"
@@ -217,7 +226,7 @@ function getDropdownItems(mutasi: MutasiSimpanan): DropdownMenuItem[] {
         </template>
         <template #empty>
           <div class="py-8 text-center">
-            <UIcon name="i-tabler-wallet" class="mb-2 size-8 text-dimmed" />
+            <UIcon name="i-tabler-wallet" aria-hidden="true" class="mb-2 size-8 text-dimmed" />
             <p class="font-medium text-highlighted">Tidak ada mutasi simpanan</p>
             <p class="mt-1 text-sm text-muted">
               Coba kata kunci atau filter lain untuk melihat transaksi.

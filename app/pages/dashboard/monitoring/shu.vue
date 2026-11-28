@@ -4,7 +4,7 @@ import MonitoringShuContainer from "~/features/monitoring/MonitoringShuContainer
 definePageMeta({
   layout: { name: "default", props: { title: "Monitoring SHU" } },
 });
-useHead({ title: "Monitoring SHU · Berkah Amanah" });
+useHead({ title: "Monitoring SHU" });
 </script>
 
 <template>

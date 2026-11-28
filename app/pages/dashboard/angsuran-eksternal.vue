@@ -4,7 +4,7 @@ import AngsuranEksternalContainer from "~/features/angsuran-eksternal/AngsuranEk
 definePageMeta({
   layout: { name: "default", props: { title: "Angsuran Eksternal" } },
 });
-useHead({ title: "Angsuran Eksternal · Berkah Amanah" });
+useHead({ title: "Angsuran Eksternal" });
 </script>
 
 <template>

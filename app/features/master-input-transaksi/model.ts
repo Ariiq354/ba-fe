@@ -1,16 +1,22 @@
 import type { TableColumn } from "@nuxt/ui";
-import type { Akun } from "~/features/akun/model";
 import { z } from "zod";
 import { positiveIntSchema } from "~/utils/validation";
 
+export const MASTER_INPUT_TRANSAKSI_LIST_KEY = "master-input-transaksi-list";
+
 const akunIdSchema = positiveIntSchema("Pilih akun", { minMessage: "Pilih akun" });
 
-export const masterInputTransaksiSchema = z.object({
-  nama: z.string("Nama wajib diisi").trim().min(1, "Nama wajib diisi"),
-  akunDebitId: akunIdSchema,
-  akunKreditId: akunIdSchema,
-  isActive: z.boolean(),
-});
+export const masterInputTransaksiSchema = z
+  .object({
+    nama: z.string("Nama wajib diisi").trim().min(1, "Nama wajib diisi"),
+    akunDebitId: akunIdSchema,
+    akunKreditId: akunIdSchema,
+    isActive: z.boolean(),
+  })
+  .refine((data) => data.akunDebitId !== data.akunKreditId, {
+    message: "Akun debit dan kredit tidak boleh sama",
+    path: ["akunKreditId"],
+  });
 
 export type MasterInputTransaksiSchema = z.output<typeof masterInputTransaksiSchema>;
 
@@ -26,8 +32,6 @@ export interface MasterInputTransaksiResponse {
   total: number;
   data: MasterInputTransaksi[];
 }
-
-export type MasterInputAkun = Pick<Akun, "id" | "kodeAkun" | "namaAkun" | "isActive">;
 
 export function initMasterInputTransaksiFormdata(template?: MasterInputTransaksi) {
   return {

@@ -9,7 +9,7 @@ import {
   tipePemindahbukuanLabels,
 } from "../model";
 
-defineProps<{ transfer: Pemindahbukuan }>();
+const { transfer } = defineProps<{ transfer: Pemindahbukuan }>();
 const emit = defineEmits<{ close: [] }>();
 </script>
 
@@ -55,11 +55,15 @@ const emit = defineEmits<{ close: [] }>();
           </div>
           <div>
             <dt class="text-sm text-muted">Tanggal Transaksi</dt>
-            <dd>{{ formatDate(transfer.tanggalTransaksi) }}</dd>
+            <dd class="tabular-nums">
+              <time :datetime="transfer.tanggalTransaksi">
+                {{ formatDate(transfer.tanggalTransaksi) }}
+              </time>
+            </dd>
           </div>
           <div>
             <dt class="text-sm text-muted">Nilai</dt>
-            <dd class="font-semibold">
+            <dd class="font-semibold tabular-nums">
               {{ formatPemindahbukuanValue(transfer) }}
             </dd>
           </div>
@@ -67,7 +71,7 @@ const emit = defineEmits<{ close: [] }>();
             <dt class="text-sm text-muted">
               {{ getPemindahbukuanNominalLabel(transfer.tipePemindahbukuan) }}
             </dt>
-            <dd>{{ formatRupiah(transfer.nominal) }}</dd>
+            <dd class="tabular-nums">{{ formatRupiah(transfer.nominal) }}</dd>
           </div>
           <template
             v-if="
@@ -77,15 +81,15 @@ const emit = defineEmits<{ close: [] }>();
           >
             <div>
               <dt class="text-sm text-muted">Harga Jual per Lembar saat Pengajuan</dt>
-              <dd>{{ formatRupiah(transfer.hargaPerSaham) }}</dd>
+              <dd class="tabular-nums">{{ formatRupiah(transfer.hargaPerSaham) }}</dd>
             </div>
             <div>
               <dt class="text-sm text-muted">Harga Nominal per Lembar</dt>
-              <dd>{{ formatRupiah(transfer.hargaNominalPerSaham) }}</dd>
+              <dd class="tabular-nums">{{ formatRupiah(transfer.hargaNominalPerSaham) }}</dd>
             </div>
             <div>
               <dt class="text-sm text-muted">Agio Saham</dt>
-              <dd>{{ formatRupiah(transfer.agioSaham) }}</dd>
+              <dd class="tabular-nums">{{ formatRupiah(transfer.agioSaham) }}</dd>
             </div>
           </template>
           <div>
@@ -98,11 +102,18 @@ const emit = defineEmits<{ close: [] }>();
           </div>
           <div>
             <dt class="text-sm text-muted">Waktu Pengajuan</dt>
-            <dd>{{ formatTimestamp(transfer.createdAt) }}</dd>
+            <dd class="tabular-nums">
+              <time :datetime="transfer.createdAt">{{ formatTimestamp(transfer.createdAt) }}</time>
+            </dd>
           </div>
           <div>
             <dt class="text-sm text-muted">Waktu Diproses</dt>
-            <dd>{{ transfer.approvedAt ? formatTimestamp(transfer.approvedAt) : "—" }}</dd>
+            <dd class="tabular-nums">
+              <time v-if="transfer.approvedAt" :datetime="transfer.approvedAt">
+                {{ formatTimestamp(transfer.approvedAt) }}
+              </time>
+              <template v-else>—</template>
+            </dd>
           </div>
           <div class="sm:col-span-2">
             <dt class="text-sm text-muted">Keterangan</dt>

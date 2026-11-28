@@ -68,6 +68,7 @@ export const angsuranEksternalColumns: TableColumn<AngsuranEksternal>[] = [
   {
     accessorKey: "tanggalTransaksi",
     header: "Tanggal",
+    meta: { class: { td: "tabular-nums" } },
     cell: ({ row }) => formatDate(row.original.tanggalTransaksi),
   },
   ...(

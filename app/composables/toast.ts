@@ -1,5 +1,5 @@
-import { FetchError } from "ofetch";
 import { useToast } from "#ui/composables/useToast";
+import { extractErrorMessage } from "~/utils/error";
 
 export function useToastSuccess(title: string, description: string) {
   const toast = useToast();
@@ -23,17 +23,16 @@ export function useToastError(title: string, description: string) {
   });
 }
 
-export function extractErrorMessage(error: unknown, fallback = "Terjadi kesalahan."): string {
-  if (error instanceof FetchError && error.data && typeof error.data === "object") {
-    if (typeof error.data.detail === "string" && error.data.detail.trim()) {
-      return error.data.detail;
-    }
-    if ("message" in error.data && error.data.message) {
-      return String(error.data.message);
-    }
+export async function runSafeRefresh(refresh: () => Promise<unknown>) {
+  try {
+    await refresh();
+  } catch (error) {
+    useToastError(
+      "Gagal Memuat Ulang Data",
+      extractErrorMessage(
+        error,
+        "Perubahan sudah tersimpan, tetapi data terbaru belum dapat dimuat.",
+      ),
+    );
   }
-  if (error instanceof Error && error.message) {
-    return error.message;
-  }
-  return fallback;
 }

@@ -1,20 +1,23 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from "@nuxt/ui";
 import type { SetoranTabungan } from "../model";
+import InputRupiah from "~/components/input/InputRupiah.vue";
 import { apiFetch } from "~/composables/fetch";
-import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
-import { MAX_INT32 } from "~/utils/validation";
+import { runSafeRefresh, useToastError, useToastSuccess } from "~/composables/toast";
+import { extractErrorMessage } from "~/utils/error";
 import { paymentMethodOptions, setoranTabunganSchema } from "../model";
 
-const props = defineProps<{
+const { userId, memberName, refresh } = defineProps<{
   userId: number;
   memberName: string;
   refresh: () => Promise<void>;
 }>();
 const emit = defineEmits<{ close: [] }>();
-const isLoading = ref(false);
+
+const formId = useId();
+const isLoading = shallowRef(false);
 const state = reactive({
-  userId: props.userId,
+  userId,
   metodePembayaran: undefined as SetoranTabungan["metodePembayaran"] | undefined,
   nilaiTransaksi: undefined as number | undefined,
   keterangan: "",
@@ -39,7 +42,7 @@ async function onSubmit(event: FormSubmitEvent<SetoranTabungan>) {
   }
   useToastSuccess("Pengajuan Berhasil", "Transaksi menunggu persetujuan admin.");
   emit("close");
-  await props.refresh();
+  runSafeRefresh(refresh);
 }
 </script>
 
@@ -52,7 +55,7 @@ async function onSubmit(event: FormSubmitEvent<SetoranTabungan>) {
   >
     <template #body>
       <UForm
-        id="form-setoran-tabungan"
+        :id="formId"
         :schema="setoranTabunganSchema"
         :state="state"
         :disabled="isLoading"
@@ -60,19 +63,7 @@ async function onSubmit(event: FormSubmitEvent<SetoranTabungan>) {
         @submit="onSubmit"
       >
         <UFormField label="Nominal setoran" name="nilaiTransaksi" required>
-          <UInputNumber
-            v-model="state.nilaiTransaksi"
-            :min="1"
-            :max="MAX_INT32"
-            :step="1"
-            :increment="false"
-            :decrement="false"
-            :format-options="{ style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }"
-            locale="id-ID"
-            placeholder="Rp 0"
-            disable-wheel-change
-            class="w-full"
-          />
+          <InputRupiah v-model="state.nilaiTransaksi" />
         </UFormField>
         <UFormField label="Metode pembayaran" name="metodePembayaran" required>
           <USelectMenu
@@ -109,7 +100,7 @@ async function onSubmit(event: FormSubmitEvent<SetoranTabungan>) {
         </UButton>
         <UButton
           type="submit"
-          form="form-setoran-tabungan"
+          :form="formId"
           class="flex-1 justify-center sm:flex-none"
           :loading="isLoading"
           :disabled="!ready"

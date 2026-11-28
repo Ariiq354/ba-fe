@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from "@nuxt/ui";
 import type { Pembiayaan, PembiayaanAction, PembiayaanResponse } from "./model";
-import type { AnggotaOptionsResponse, StatusMutasi } from "~/features/simpanan/model";
+import type { StatusMutasi } from "~/features/simpanan/model";
 import InputSearch from "~/components/input/InputSearch.vue";
-import { useApi } from "~/composables/fetch";
 import { openModal } from "~/composables/modal";
-import { usePaginatedRefresh } from "~/composables/pagination";
-import { PAGE_SIZE } from "~/constants";
+import { useAnggotaOptions } from "~/composables/useActorAnggota";
+import { usePaginatedList } from "~/composables/usePaginatedList";
 import { getAnggotaOptions, statusMutasiOptions } from "~/features/simpanan/model";
 import ModalDetailPembiayaan from "./components/ModalDetailPembiayaan.vue";
 import ModalProsesPembiayaan from "./components/ModalProsesPembiayaan.vue";
@@ -14,20 +13,11 @@ import TabelPembiayaan from "./components/TabelPembiayaan.vue";
 import { PEMBIAYAAN_APPROVAL_LIST_KEY, refreshPembiayaanData } from "./data";
 import { canProcessPembiayaan } from "./model";
 
-const page = ref(1);
-const search = ref("");
-const statusFilter = ref<"all" | StatusMutasi>("all");
-const selectedUserId = ref<number | "all">("all");
+const search = shallowRef("");
+const statusFilter = shallowRef<"all" | StatusMutasi>("all");
+const selectedUserId = shallowRef<number | "all">("all");
 const targetUserId = computed(() =>
   selectedUserId.value === "all" ? undefined : selectedUserId.value,
-);
-const limit = PAGE_SIZE;
-watch(
-  [search, statusFilter, targetUserId],
-  () => {
-    page.value = 1;
-  },
-  { flush: "sync" },
 );
 
 const {
@@ -35,35 +25,39 @@ const {
   status: membersStatus,
   error: membersError,
   refresh: refreshMembers,
-} = useApi<AnggotaOptionsResponse>("/api/v1/pengguna/options");
+} = useAnggotaOptions();
+
 const memberOptions = computed(() => [
-  { label: "Semua anggota", value: "all" },
+  { label: "Semua anggota", value: "all" as const },
   ...getAnggotaOptions(members.value?.data ?? []),
 ]);
-const { data, status, error, refresh } = useApi<PembiayaanResponse>("/api/v1/pembiayaan", {
-  key: PEMBIAYAAN_APPROVAL_LIST_KEY,
-  query: {
-    page,
-    limit,
-    search,
-    status: statusFilter,
-    userId: targetUserId,
-  },
-});
-const total = computed(() => data.value?.total ?? 0);
-const refreshList = usePaginatedRefresh({ page, total, error, limit, refresh });
 
-function refreshAfterChange() {
-  return refreshPembiayaanData(refreshList);
+const { page, data, status, error, total, refreshList } = usePaginatedList<PembiayaanResponse>(
+  "/api/v1/pembiayaan",
+  {
+    key: PEMBIAYAAN_APPROVAL_LIST_KEY,
+    query: () => ({
+      search: search.value,
+      status: statusFilter.value,
+      userId: targetUserId.value,
+    }),
+    filters: [search, statusFilter, targetUserId],
+  },
+);
+
+function refreshAfterChange(userId?: number) {
+  return refreshPembiayaanData(refreshList, PEMBIAYAAN_APPROVAL_LIST_KEY, userId);
 }
 
 function viewPembiayaan(item: Pembiayaan) {
   openModal(ModalDetailPembiayaan, { pembiayaan: item });
 }
+
 function processPembiayaan(item: Pembiayaan, action: Exclude<PembiayaanAction, "cancel">) {
   if (status.value === "pending" || !canProcessPembiayaan(item, action)) return;
   openModal(ModalProsesPembiayaan, { pembiayaan: item, action, refresh: refreshAfterChange });
 }
+
 function getDropdownItems(item: Pembiayaan): DropdownMenuItem[] {
   if (item.statusApproved !== "pending" || status.value === "pending") return [];
   const items: DropdownMenuItem[] = [];
@@ -91,15 +85,15 @@ function getDropdownItems(item: Pembiayaan): DropdownMenuItem[] {
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div class="min-w-0 space-y-6">
     <div>
-      <h1 class="text-2xl font-semibold text-highlighted">Daftar Pembiayaan</h1>
+      <h2 class="text-2xl font-semibold text-highlighted">Daftar Pembiayaan</h2>
       <p class="mt-1 text-sm text-muted">
         Tinjau pengajuan pembiayaan untuk disetujui atau ditolak.
       </p>
     </div>
     <UCard>
-      <div class="space-y-4">
+      <div class="min-w-0 space-y-4">
         <div class="flex flex-col gap-3 lg:flex-row lg:flex-wrap">
           <InputSearch
             v-model="search"
@@ -124,6 +118,7 @@ function getDropdownItems(item: Pembiayaan): DropdownMenuItem[] {
         </div>
         <UAlert
           v-if="membersError"
+          role="alert"
           title="Gagal Memuat Pilihan Anggota"
           color="error"
           variant="subtle"
@@ -131,6 +126,7 @@ function getDropdownItems(item: Pembiayaan): DropdownMenuItem[] {
         />
         <UAlert
           v-if="error"
+          role="alert"
           title="Gagal Memuat Pembiayaan"
           description="Data belum dapat dimuat. Silakan coba lagi."
           color="error"

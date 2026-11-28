@@ -49,10 +49,12 @@ export interface AngsuranResponse {
 // Only use rows from the backend's access-scoped angsuran list.
 export function canCancelAngsuran(
   item: Pick<Angsuran, "statusApproved" | "userId" | "createdBy">,
-  actorId: number,
+  actorId: number | undefined,
 ) {
   return (
-    item.statusApproved === "pending" && (item.userId === actorId || item.createdBy === actorId)
+    actorId !== undefined &&
+    item.statusApproved === "pending" &&
+    (item.userId === actorId || item.createdBy === actorId)
   );
 }
 
@@ -62,6 +64,7 @@ export const angsuranColumns: TableColumn<Angsuran>[] = [
   {
     accessorKey: "tanggalTransaksi",
     header: "Tanggal",
+    meta: { class: { td: "tabular-nums" } },
     cell: ({ row }) => formatDate(row.original.tanggalTransaksi),
   },
   { accessorKey: "memberName", header: "Anggota" },

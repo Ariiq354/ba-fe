@@ -4,7 +4,7 @@ import AlasanPenolakan from "~/components/modal/AlasanPenolakan.vue";
 import { formatDate, formatTimestamp } from "~/utils/date";
 import { formatRupiah } from "~/utils/format";
 
-defineProps<{ mutasi: MutasiSimpanan }>();
+const { mutasi } = defineProps<{ mutasi: MutasiSimpanan }>();
 const emit = defineEmits<{ close: [] }>();
 </script>
 
@@ -26,7 +26,11 @@ const emit = defineEmits<{ close: [] }>();
           </div>
           <div>
             <dt class="text-sm text-muted">Tanggal Transaksi</dt>
-            <dd>{{ formatDate(mutasi.tanggalTransaksi) }}</dd>
+            <dd class="tabular-nums">
+              <time :datetime="mutasi.tanggalTransaksi">
+                {{ formatDate(mutasi.tanggalTransaksi) }}
+              </time>
+            </dd>
           </div>
           <div>
             <dt class="text-sm text-muted">Jenis Transaksi</dt>
@@ -38,7 +42,7 @@ const emit = defineEmits<{ close: [] }>();
           </div>
           <div>
             <dt class="text-sm text-muted">Nominal</dt>
-            <dd class="font-semibold">
+            <dd class="font-semibold tabular-nums">
               {{ formatRupiah(mutasi.nilaiTransaksi) }}
             </dd>
           </div>
@@ -49,23 +53,23 @@ const emit = defineEmits<{ close: [] }>();
           <template v-if="mutasi.jenisSimpanan === 'saham'">
             <div>
               <dt class="text-sm text-muted">Jumlah Saham</dt>
-              <dd>{{ mutasi.jumlahSaham.toLocaleString("id-ID") }} lembar</dd>
+              <dd class="tabular-nums">{{ mutasi.jumlahSaham.toLocaleString("id-ID") }} lembar</dd>
             </div>
             <div>
               <dt class="text-sm text-muted">Harga per Saham</dt>
-              <dd>{{ formatRupiah(mutasi.hargaPerSaham) }}</dd>
+              <dd class="tabular-nums">{{ formatRupiah(mutasi.hargaPerSaham) }}</dd>
             </div>
             <div>
               <dt class="text-sm text-muted">Harga Nominal per Saham</dt>
-              <dd>{{ formatRupiah(mutasi.hargaNominalPerSaham) }}</dd>
+              <dd class="tabular-nums">{{ formatRupiah(mutasi.hargaNominalPerSaham) }}</dd>
             </div>
             <div>
               <dt class="text-sm text-muted">Agio Saham</dt>
-              <dd>{{ formatRupiah(mutasi.agioSaham) }}</dd>
+              <dd class="tabular-nums">{{ formatRupiah(mutasi.agioSaham) }}</dd>
             </div>
             <div>
               <dt class="text-sm text-muted">Jumlah Saham Setelah Transaksi</dt>
-              <dd>
+              <dd class="tabular-nums">
                 {{
                   mutasi.jumlahSahamSetelahTransaksi === null
                     ? "—"
@@ -76,7 +80,7 @@ const emit = defineEmits<{ close: [] }>();
           </template>
           <div v-else>
             <dt class="text-sm text-muted">Saldo Setelah Transaksi</dt>
-            <dd>
+            <dd class="tabular-nums">
               {{
                 mutasi.saldoSetelahTransaksi === null
                   ? "—"
@@ -90,11 +94,18 @@ const emit = defineEmits<{ close: [] }>();
           </div>
           <div>
             <dt class="text-sm text-muted">Waktu Pengajuan</dt>
-            <dd>{{ formatTimestamp(mutasi.createdAt) }}</dd>
+            <dd class="tabular-nums">
+              <time :datetime="mutasi.createdAt">{{ formatTimestamp(mutasi.createdAt) }}</time>
+            </dd>
           </div>
           <div>
             <dt class="text-sm text-muted">Waktu Diproses</dt>
-            <dd>{{ mutasi.approvedAt ? formatTimestamp(mutasi.approvedAt) : "—" }}</dd>
+            <dd class="tabular-nums">
+              <time v-if="mutasi.approvedAt" :datetime="mutasi.approvedAt">
+                {{ formatTimestamp(mutasi.approvedAt) }}
+              </time>
+              <template v-else>—</template>
+            </dd>
           </div>
           <div class="sm:col-span-2">
             <dt class="text-sm text-muted">Keterangan</dt>

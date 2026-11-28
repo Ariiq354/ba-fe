@@ -5,6 +5,13 @@ export default defineNuxtConfig({
   ssr: false,
   spaLoadingTemplate: true,
 
+  app: {
+    head: {
+      htmlAttrs: { lang: "id" },
+      title: "Berkah Amanah",
+    },
+  },
+
   runtimeConfig: {
     public: {
       apiUrl: "https://api.ubberkahamanah.my.id",

@@ -4,7 +4,7 @@ import MonitoringPembiayaanContainer from "~/features/monitoring/MonitoringPembi
 definePageMeta({
   layout: { name: "default", props: { title: "Monitoring Pembiayaan" } },
 });
-useHead({ title: "Monitoring Pembiayaan · Berkah Amanah" });
+useHead({ title: "Monitoring Pembiayaan" });
 </script>
 
 <template>

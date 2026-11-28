@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from "@nuxt/ui";
 import type { Pemindahbukuan, PemindahbukuanResponse, TipePemindahbukuan } from "./model";
-import type { AnggotaOptionsResponse, StatusMutasi } from "~/features/simpanan/model";
+import type { StatusMutasi } from "~/features/simpanan/model";
 import InputSearch from "~/components/input/InputSearch.vue";
-import { useApi } from "~/composables/fetch";
 import { openModal } from "~/composables/modal";
-import { usePaginatedRefresh } from "~/composables/pagination";
-import { PAGE_SIZE } from "~/constants";
+import { useAnggotaOptions, useCurrentActor } from "~/composables/useActorAnggota";
+import { usePaginatedList } from "~/composables/usePaginatedList";
 import { statusMutasiOptions } from "~/features/simpanan/model";
-import { authClient, can } from "~/utils/auth";
+import { can } from "~/utils/auth";
 import ModalDetailPemindahbukuan from "./components/ModalDetailPemindahbukuan.vue";
 import ModalPengajuanPemindahbukuan from "./components/ModalPengajuanPemindahbukuan.vue";
 import ModalProsesPemindahbukuan from "./components/ModalProsesPemindahbukuan.vue";
@@ -16,56 +15,43 @@ import TabelPemindahbukuan from "./components/TabelPemindahbukuan.vue";
 import { PEMINDAHBUKUAN_LIST_KEY, refreshPemindahbukuanData } from "./data";
 import { canCancelPemindahbukuan, tipePemindahbukuanOptions } from "./model";
 
-const session = authClient.useSession();
-const actorId = computed(() => Number(session.value.data?.user.id));
-const canBuyback = computed(() =>
-  can(session.value.data?.user.role, "approvalPemindahbukuan", "manage"),
-);
-const page = ref(1);
-const search = ref("");
-const statusFilter = ref<"all" | StatusMutasi>("all");
-const tipe = ref<"all" | TipePemindahbukuan>("all");
-const limit = PAGE_SIZE;
+const { actorId, actorRole } = useCurrentActor();
+const canBuyback = computed(() => can(actorRole.value, "approvalPemindahbukuan", "manage"));
 
-watch(
-  [search, statusFilter, tipe],
-  () => {
-    page.value = 1;
-  },
-  { flush: "sync" },
-);
+const search = shallowRef("");
+const statusFilter = shallowRef<"all" | StatusMutasi>("all");
+const tipe = shallowRef<"all" | TipePemindahbukuan>("all");
 
-const {
-  data: members,
-  error: membersError,
-  refresh: refreshMembers,
-} = useApi<AnggotaOptionsResponse>("/api/v1/pengguna/options");
+const { data: members, error: membersError, refresh: refreshMembers } = useAnggotaOptions();
+
 const accessibleSourceIds = computed(() => members.value?.data.map((member) => member.id) ?? []);
-const tipeOptions = [{ label: "Semua jenis", value: "all" }, ...tipePemindahbukuanOptions];
-const { data, status, error, refresh } = useApi<PemindahbukuanResponse>("/api/v1/pemindahbukuan", {
-  key: PEMINDAHBUKUAN_LIST_KEY,
-  query: {
-    page,
-    limit,
-    search,
-    status: statusFilter,
-    tipePemindahbukuan: tipe,
-  },
-});
-const total = computed(() => data.value?.total ?? 0);
+const tipeOptions = [{ label: "Semua jenis", value: "all" as const }, ...tipePemindahbukuanOptions];
 
-const refreshList = usePaginatedRefresh({ page, total, error, limit, refresh });
+const { page, data, status, error, total, refreshList } = usePaginatedList<PemindahbukuanResponse>(
+  "/api/v1/pemindahbukuan",
+  {
+    key: PEMINDAHBUKUAN_LIST_KEY,
+    query: () => ({
+      search: search.value,
+      status: statusFilter.value,
+      tipePemindahbukuan: tipe.value,
+    }),
+    filters: [search, statusFilter, tipe],
+  },
+);
 
 function refreshAfterChange(userIds: number[]) {
-  return refreshPemindahbukuanData(userIds, refreshList);
+  return refreshPemindahbukuanData(userIds, refreshList, PEMINDAHBUKUAN_LIST_KEY);
 }
 
 function openForm() {
   openModal(ModalPengajuanPemindahbukuan, { refresh: refreshAfterChange });
 }
+
 function viewTransfer(transfer: Pemindahbukuan) {
   openModal(ModalDetailPemindahbukuan, { transfer });
 }
+
 function cancelTransfer(transfer: Pemindahbukuan) {
   if (status.value === "pending" || transfer.statusApproved !== "pending") return;
   if (
@@ -78,6 +64,7 @@ function cancelTransfer(transfer: Pemindahbukuan) {
     refresh: refreshAfterChange,
   });
 }
+
 function getDropdownItems(transfer: Pemindahbukuan): DropdownMenuItem[] {
   if (
     !canCancelPemindahbukuan(transfer, actorId.value, accessibleSourceIds.value, canBuyback.value)
@@ -95,10 +82,10 @@ function getDropdownItems(transfer: Pemindahbukuan): DropdownMenuItem[] {
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div class="min-w-0 space-y-6">
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <h1 class="text-2xl font-semibold text-highlighted">Pemindahbukuan</h1>
+        <h2 class="text-2xl font-semibold text-highlighted">Pemindahbukuan</h2>
         <p class="mt-1 text-sm text-muted">
           Pindahkan tabungan atau saham antaranggota, atau konversikan tabungan menjadi saham.
         </p>
@@ -108,7 +95,7 @@ function getDropdownItems(transfer: Pemindahbukuan): DropdownMenuItem[] {
       </UButton>
     </div>
     <UCard>
-      <div class="space-y-4">
+      <div class="min-w-0 space-y-4">
         <div class="flex flex-col gap-3 lg:flex-row">
           <InputSearch
             v-model="search"
@@ -132,6 +119,7 @@ function getDropdownItems(transfer: Pemindahbukuan): DropdownMenuItem[] {
         </div>
         <UAlert
           v-if="membersError"
+          role="alert"
           title="Gagal Memuat Akses Anggota"
           description="Aksi pembatalan belum tersedia. Silakan coba lagi."
           color="error"
@@ -140,6 +128,7 @@ function getDropdownItems(transfer: Pemindahbukuan): DropdownMenuItem[] {
         />
         <UAlert
           v-if="error"
+          role="alert"
           title="Gagal Memuat Pemindahbukuan"
           description="Riwayat belum dapat dimuat. Silakan coba lagi."
           color="error"

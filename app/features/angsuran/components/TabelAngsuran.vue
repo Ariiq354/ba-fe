@@ -35,7 +35,7 @@ const page = defineModel<number>("page", { default: 1 });
     </template>
     <template #empty>
       <div class="py-8 text-center">
-        <UIcon name="i-tabler-calendar-dollar" class="mb-2 size-8 text-dimmed" />
+        <UIcon name="i-tabler-calendar-dollar" aria-hidden="true" class="mb-2 size-8 text-dimmed" />
         <p class="font-medium text-highlighted">Tidak ada angsuran</p>
       </div>
     </template>

@@ -1,44 +1,44 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from "@nuxt/ui";
-import type { JurnalAkun, JurnalSchema } from "../model";
-import { apiFetch, fetchAllPages } from "~/composables/fetch";
-import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
-import { formatRupiah } from "~/utils/format";
-import { MAX_INT32 } from "~/utils/validation";
-import { getJurnalTotals, initJurnalFormdata, jurnalSchema } from "../model";
+import type { JurnalSchema } from "../model";
+import { apiFetch } from "~/composables/fetch";
+import { runSafeRefresh, useToastError, useToastSuccess } from "~/composables/toast";
+import { useAkunOptions } from "~/features/akun/useAkunOptions";
+import { extractErrorMessage } from "~/utils/error";
+import { initJurnalFormdata, jurnalSchema } from "../model";
+import JurnalDetailRows from "./JurnalDetailRows.vue";
 
-const props = defineProps<{ refresh: () => Promise<void> }>();
+const { refresh } = defineProps<{ refresh: () => Promise<void> }>();
 const emit = defineEmits<{ close: [] }>();
+const formId = useId();
 const state = reactive(initJurnalFormdata());
-const isLoading = ref(false);
+const isLoading = shallowRef(false);
 let nextRowKey = 2;
 
 const {
-  data: akun,
+  data: accounts,
   status: akunStatus,
   error: akunError,
   refresh: refreshAkun,
-} = useAsyncData("jurnal-akun-options", async () => {
-  const accounts = await fetchAllPages<JurnalAkun>("/api/v1/master-akun", {
-    search: "",
-    kategori: "all",
-  });
-  return accounts
+} = useAkunOptions();
+
+const akunOptions = computed(() =>
+  (accounts.value ?? [])
     .filter((account) => account.isActive)
     .map((account) => ({
       label: `${account.kodeAkun} · ${account.namaAkun}`,
       value: account.id,
-    }));
-});
-
-const totals = computed(() => getJurnalTotals(state.details));
-const isBalanced = computed(
-  () => totals.value.debit > 0 && totals.value.debit === totals.value.kredit,
+    })),
 );
-const accountsReady = computed(() => akunStatus.value === "success" && !!akun.value?.length);
+const accountsReady = computed(() => akunStatus.value === "success" && !!akunOptions.value.length);
 
 function addRow() {
   state.details.push({ key: nextRowKey++, akunId: undefined, debit: 0, kredit: 0 });
+}
+
+function removeRow(index: number) {
+  if (state.details.length <= 2) return;
+  state.details.splice(index, 1);
 }
 
 async function onSubmit(event: FormSubmitEvent<JurnalSchema>) {
@@ -59,7 +59,7 @@ async function onSubmit(event: FormSubmitEvent<JurnalSchema>) {
   }
   useToastSuccess("Jurnal Berhasil Ditambahkan", "Pencatatan debit dan kredit telah disimpan.");
   emit("close");
-  await props.refresh();
+  await runSafeRefresh(refresh);
 }
 </script>
 
@@ -72,7 +72,7 @@ async function onSubmit(event: FormSubmitEvent<JurnalSchema>) {
   >
     <template #body>
       <UForm
-        id="form-jurnal"
+        :id="formId"
         :schema="jurnalSchema"
         :state="state"
         :disabled="isLoading"
@@ -80,7 +80,7 @@ async function onSubmit(event: FormSubmitEvent<JurnalSchema>) {
         @submit="onSubmit"
       >
         <UFormField label="Tanggal Transaksi" name="tanggalTransaksi" required>
-          <UInput v-model="state.tanggalTransaksi" type="date" class="w-full" />
+          <UInput v-model="state.tanggalTransaksi" type="date" min="0001-01-01" class="w-full" />
         </UFormField>
         <UFormField label="Keterangan" name="keterangan">
           <UTextarea
@@ -95,6 +95,7 @@ async function onSubmit(event: FormSubmitEvent<JurnalSchema>) {
 
         <UAlert
           v-if="akunError"
+          role="alert"
           title="Gagal Memuat Akun"
           description="Daftar akun belum dapat dimuat. Silakan coba lagi."
           color="error"
@@ -109,124 +110,22 @@ async function onSubmit(event: FormSubmitEvent<JurnalSchema>) {
           ]"
         />
         <UAlert
-          v-else-if="akunStatus === 'success' && !akun?.length"
+          v-else-if="akunStatus === 'success' && !akunOptions.length"
           title="Belum Ada Akun Aktif"
           description="Tambahkan atau aktifkan akun di Master Akun sebelum mencatat jurnal."
           color="info"
           variant="subtle"
         />
 
-        <UFormField label="Rincian Akun" name="details" required>
-          <div class="space-y-3">
-            <div
-              v-for="(detail, index) in state.details"
-              :key="detail.key"
-              class="grid grid-cols-2 gap-3 border-t border-default pt-4 first:border-t-0 first:pt-0 sm:grid-cols-12"
-            >
-              <UFormField
-                :label="`Akun ${index + 1}`"
-                :name="`details.${index}.akunId`"
-                class="col-span-2 sm:col-span-5"
-                required
-              >
-                <USelectMenu
-                  v-model="detail.akunId"
-                  :items="akun ?? []"
-                  value-key="value"
-                  placeholder="Pilih akun aktif"
-                  :loading="akunStatus === 'pending'"
-                  :disabled="!accountsReady || isLoading"
-                  class="w-full"
-                />
-              </UFormField>
-              <UFormField
-                label="Debit"
-                :name="`details.${index}.debit`"
-                class="sm:col-span-3"
-                required
-              >
-                <UInputNumber
-                  v-model="detail.debit"
-                  :min="0"
-                  :max="MAX_INT32"
-                  :step="1"
-                  :increment="false"
-                  :decrement="false"
-                  :format-options="{ style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }"
-                  locale="id-ID"
-                  placeholder="Rp 0"
-                  disable-wheel-change
-                  class="w-full"
-                />
-              </UFormField>
-              <UFormField
-                label="Kredit"
-                :name="`details.${index}.kredit`"
-                class="sm:col-span-3"
-                required
-              >
-                <UInputNumber
-                  v-model="detail.kredit"
-                  :min="0"
-                  :max="MAX_INT32"
-                  :step="1"
-                  :increment="false"
-                  :decrement="false"
-                  :format-options="{ style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }"
-                  locale="id-ID"
-                  placeholder="Rp 0"
-                  disable-wheel-change
-                  class="w-full"
-                />
-              </UFormField>
-              <div class="col-span-2 flex items-end justify-end sm:col-span-1">
-                <UButton
-                  icon="i-tabler-trash"
-                  color="error"
-                  variant="ghost"
-                  :aria-label="`Hapus baris ${index + 1}`"
-                  :disabled="isLoading || state.details.length <= 2"
-                  @click="state.details.splice(index, 1)"
-                />
-              </div>
-            </div>
-            <UButton
-              icon="i-tabler-plus"
-              color="neutral"
-              variant="outline"
-              :disabled="isLoading"
-              @click="addRow"
-            >
-              Tambah Baris
-            </UButton>
-          </div>
-        </UFormField>
-
-        <div class="space-y-3 border-t border-default pt-4" aria-live="polite">
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <p class="text-sm text-muted">Total Debit</p>
-              <p class="font-semibold text-highlighted tabular-nums">
-                {{ formatRupiah(totals.debit) }}
-              </p>
-            </div>
-            <div>
-              <p class="text-sm text-muted">Total Kredit</p>
-              <p class="font-semibold text-highlighted tabular-nums">
-                {{ formatRupiah(totals.kredit) }}
-              </p>
-            </div>
-          </div>
-          <UBadge :color="isBalanced ? 'success' : 'warning'" variant="subtle">
-            {{
-              isBalanced
-                ? "Seimbang"
-                : totals.debit === totals.kredit
-                  ? "Total harus lebih dari nol"
-                  : `Selisih ${formatRupiah(Math.abs(totals.debit - totals.kredit))}`
-            }}
-          </UBadge>
-        </div>
+        <JurnalDetailRows
+          :details="state.details"
+          :akun-options="akunOptions"
+          :akun-loading="akunStatus === 'pending'"
+          :accounts-ready="accountsReady"
+          :disabled="isLoading"
+          @add-row="addRow"
+          @remove-row="removeRow"
+        />
       </UForm>
     </template>
     <template #footer>
@@ -236,7 +135,7 @@ async function onSubmit(event: FormSubmitEvent<JurnalSchema>) {
         </UButton>
         <UButton
           type="submit"
-          form="form-jurnal"
+          :form="formId"
           icon="i-tabler-check"
           :loading="isLoading"
           :disabled="!accountsReady"

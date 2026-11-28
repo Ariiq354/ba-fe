@@ -6,5 +6,16 @@
 }
 
 :root {
+  color-scheme: light;
   --ui-radius: 0.5rem;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+input[type="password"]::-ms-reveal {
+  display: none;
 }

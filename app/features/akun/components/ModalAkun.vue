@@ -2,16 +2,18 @@
 import type { FormSubmitEvent } from "@nuxt/ui";
 import type { Akun, AkunSchema } from "../model";
 import { apiFetch } from "~/composables/fetch";
-import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
+import { runSafeRefresh, useToastError, useToastSuccess } from "~/composables/toast";
+import { extractErrorMessage } from "~/utils/error";
 import { akunSchema, initAkunFormdata, kategoriOptions, normalBalanceOptions } from "../model";
 
-const props = defineProps<{
+const { akun, refresh } = defineProps<{
   akun?: Akun;
   refresh: () => Promise<void>;
 }>();
 const emit = defineEmits<{ close: [] }>();
-const state = reactive<AkunSchema>({ ...initAkunFormdata, ...props.akun });
-const isLoading = ref(false);
+const formId = useId();
+const state = reactive<AkunSchema>({ ...initAkunFormdata, ...akun });
+const isLoading = shallowRef(false);
 
 async function onSubmit(event: FormSubmitEvent<AkunSchema>) {
   if (isLoading.value) return;
@@ -19,11 +21,9 @@ async function onSubmit(event: FormSubmitEvent<AkunSchema>) {
 
   try {
     await apiFetch(
-      props.akun
-        ? `/api/v1/master-akun/${encodeURIComponent(String(props.akun.id))}`
-        : "/api/v1/master-akun",
+      akun ? `/api/v1/master-akun/${encodeURIComponent(String(akun.id))}` : "/api/v1/master-akun",
       {
-        method: props.akun ? "PATCH" : "POST",
+        method: akun ? "PATCH" : "POST",
         body: event.data,
       },
     );
@@ -37,11 +37,11 @@ async function onSubmit(event: FormSubmitEvent<AkunSchema>) {
   }
 
   useToastSuccess(
-    props.akun ? "Akun Berhasil Diperbarui" : "Akun Berhasil Ditambahkan",
+    akun ? "Akun Berhasil Diperbarui" : "Akun Berhasil Ditambahkan",
     "Data akun telah disimpan.",
   );
   emit("close");
-  await props.refresh();
+  await runSafeRefresh(refresh);
 }
 </script>
 
@@ -54,7 +54,7 @@ async function onSubmit(event: FormSubmitEvent<AkunSchema>) {
   >
     <template #body>
       <UForm
-        id="form-akun"
+        :id="formId"
         :schema="akunSchema"
         :state="state"
         :disabled="isLoading"
@@ -85,7 +85,7 @@ async function onSubmit(event: FormSubmitEvent<AkunSchema>) {
         <UButton color="neutral" variant="ghost" :disabled="isLoading" @click="emit('close')">
           Batal
         </UButton>
-        <UButton type="submit" form="form-akun" icon="i-tabler-check" :loading="isLoading">
+        <UButton type="submit" :form="formId" icon="i-tabler-check" :loading="isLoading">
           Simpan
         </UButton>
       </div>

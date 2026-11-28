@@ -56,3 +56,18 @@ export const initRegisterFormdata: Partial<RegisterSchema> = {
 };
 
 export type RegisterSchema = z.infer<typeof registerSchema>;
+
+export const changePasswordSchema = z
+  .object({
+    oldPassword: z.string("Password lama wajib diisi").min(8, "Password lama minimal 8 karakter"),
+    newPassword: z.string("Password baru wajib diisi").min(8, "Password baru minimal 8 karakter"),
+    confirmPassword: z
+      .string("Konfirmasi password wajib diisi")
+      .min(8, "Konfirmasi password minimal 8 karakter"),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: "Password baru dan konfirmasi password tidak sama",
+    path: ["confirmPassword"],
+  });
+
+export type ChangePasswordSchema = z.output<typeof changePasswordSchema>;

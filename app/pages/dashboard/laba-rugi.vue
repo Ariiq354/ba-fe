@@ -4,7 +4,7 @@ import LabaRugiContainer from "~/features/laporan-keuangan/LabaRugiContainer.vue
 definePageMeta({
   layout: { name: "default", props: { title: "Laba Rugi" } },
 });
-useHead({ title: "Laba Rugi · Berkah Amanah" });
+useHead({ title: "Laba Rugi" });
 </script>
 
 <template>

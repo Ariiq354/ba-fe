@@ -3,22 +3,24 @@ import type { HargaSahamResponse, SahamResponse } from "./model";
 import DataTable from "~/components/table/DataTable.vue";
 import { useApi } from "~/composables/fetch";
 import { openModal } from "~/composables/modal";
-import { PAGE_SIZE } from "~/constants";
+import { usePaginatedList } from "~/composables/usePaginatedList";
 import { formatRupiah } from "~/utils/format";
 import HargaSahamRealtime from "./components/HargaSahamRealtime.vue";
 import ModalSaham from "./components/ModalSaham.vue";
-import { sahamColumns } from "./model";
+import { SAHAM_LATEST_KEY, SAHAM_LIST_KEY, sahamColumns } from "./model";
 
-const page = ref(1);
-const { data, status, error, refresh } = useApi<SahamResponse>("/api/v1/master-saham", {
-  query: { page, limit: PAGE_SIZE },
-});
+const { page, data, status, error, total, refresh } = usePaginatedList<SahamResponse>(
+  "/api/v1/master-saham",
+  { key: SAHAM_LIST_KEY },
+);
 const {
   data: latestPrice,
   status: latestPriceStatus,
   error: latestPriceError,
   refresh: refreshLatestPrice,
-} = useApi<HargaSahamResponse>("/api/v1/master-saham/latest");
+} = useApi<HargaSahamResponse>("/api/v1/master-saham/latest", {
+  key: SAHAM_LATEST_KEY,
+});
 
 async function refreshAfterCreate() {
   if (page.value !== 1) {
@@ -35,10 +37,10 @@ function openForm() {
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div class="min-w-0 space-y-6">
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <h1 class="text-2xl font-semibold text-highlighted">Master Saham</h1>
+        <h2 class="text-2xl font-semibold text-highlighted">Master Saham</h2>
         <p class="mt-1 text-sm text-muted">
           Kelola harga jual saham dan lihat riwayat penetapan harga, dari yang terbaru.
         </p>
@@ -76,9 +78,10 @@ function openForm() {
         <HargaSahamRealtime />
       </UCard>
     </div>
-    <UCard>
+    <UCard class="min-w-0">
       <UAlert
         v-if="error"
+        role="alert"
         title="Gagal Memuat Harga Saham"
         description="Riwayat harga saham belum dapat dimuat. Silakan coba lagi."
         color="error"
@@ -94,13 +97,17 @@ function openForm() {
         :data="data?.data ?? []"
         :columns="sahamColumns"
         :loading="status === 'pending'"
-        :total="data?.total ?? 0"
+        :total="total"
         enumerate
         pagination
       >
         <template #empty>
           <div class="py-8 text-center">
-            <UIcon name="i-tabler-chart-candle" class="mb-2 size-8 text-dimmed" />
+            <UIcon
+              name="i-tabler-chart-candle"
+              class="mb-2 size-8 text-dimmed"
+              aria-hidden="true"
+            />
             <p class="font-medium text-highlighted">Belum ada harga saham</p>
             <p class="mt-1 text-sm text-muted">
               Klik Tambah Harga Saham untuk menetapkan harga pertama.

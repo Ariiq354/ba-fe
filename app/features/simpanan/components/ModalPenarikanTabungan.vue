@@ -1,36 +1,43 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from "@nuxt/ui";
 import type { PenarikanTabungan, SaldoSimpanan } from "../model";
+import InputRupiah from "~/components/input/InputRupiah.vue";
 import { apiFetch, useApi } from "~/composables/fetch";
-import { extractErrorMessage, useToastError, useToastSuccess } from "~/composables/toast";
+import { runSafeRefresh, useToastError, useToastSuccess } from "~/composables/toast";
+import { extractErrorMessage } from "~/utils/error";
 import { formatRupiah } from "~/utils/format";
 import { MAX_INT32 } from "~/utils/validation";
-import { getSaldoSimpananKey } from "../data";
+import { getSaldoSimpananModalKey } from "../data";
 import { paymentMethodOptions, penarikanSchema } from "../model";
 
-const props = defineProps<{
+const { userId, memberName, refresh } = defineProps<{
   userId: number;
   memberName: string;
   refresh: () => Promise<void>;
 }>();
 const emit = defineEmits<{ close: [] }>();
-const isLoading = ref(false);
+
+const formId = useId();
+const isLoading = shallowRef(false);
 const state = reactive({
-  userId: props.userId,
+  userId,
   metodePembayaran: undefined as PenarikanTabungan["metodePembayaran"] | undefined,
   nilaiTransaksi: undefined as number | undefined,
   keterangan: "",
 });
+
 const {
   data: balance,
   status: balanceStatus,
   error: balanceError,
   refresh: refreshBalance,
 } = useApi<SaldoSimpanan>("/api/v1/simpanan/saldo", {
-  key: getSaldoSimpananKey(props.userId),
-  query: { userId: props.userId },
+  key: getSaldoSimpananModalKey(userId),
+  query: { userId },
   watch: false,
+  getCachedData: () => undefined,
 });
+
 const schema = computed(() => {
   const currentBalance = balance.value;
   return penarikanSchema.refine(
@@ -73,7 +80,7 @@ async function onSubmit(event: FormSubmitEvent<PenarikanTabungan>) {
   }
   useToastSuccess("Pengajuan Berhasil", "Transaksi menunggu persetujuan admin.");
   emit("close");
-  await props.refresh();
+  runSafeRefresh(refresh);
 }
 </script>
 
@@ -86,7 +93,7 @@ async function onSubmit(event: FormSubmitEvent<PenarikanTabungan>) {
   >
     <template #body>
       <UForm
-        id="form-penarikan-tabungan"
+        :id="formId"
         :schema="schema"
         :state="state"
         :disabled="isLoading"
@@ -94,19 +101,10 @@ async function onSubmit(event: FormSubmitEvent<PenarikanTabungan>) {
         @submit="onSubmit"
       >
         <UFormField label="Nominal penarikan" name="nilaiTransaksi" required>
-          <UInputNumber
+          <InputRupiah
             v-model="state.nilaiTransaksi"
-            :min="1"
             :max="maxAmount"
             :disabled="isLoading || (balance?.saldoEfektif ?? 0) <= 0"
-            :step="1"
-            :increment="false"
-            :decrement="false"
-            :format-options="{ style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }"
-            locale="id-ID"
-            placeholder="Rp 0"
-            disable-wheel-change
-            class="w-full"
           />
         </UFormField>
         <UFormField label="Metode penarikan" name="metodePembayaran" required>
@@ -122,6 +120,7 @@ async function onSubmit(event: FormSubmitEvent<PenarikanTabungan>) {
         <div class="space-y-3">
           <UAlert
             v-if="balanceError"
+            role="alert"
             title="Saldo belum dapat dimuat"
             color="error"
             variant="subtle"
@@ -167,7 +166,7 @@ async function onSubmit(event: FormSubmitEvent<PenarikanTabungan>) {
         </UButton>
         <UButton
           type="submit"
-          form="form-penarikan-tabungan"
+          :form="formId"
           class="flex-1 justify-center sm:flex-none"
           :loading="isLoading"
           :disabled="!ready"

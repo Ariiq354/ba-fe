@@ -1,7 +1,3 @@
-import type { NitroFetchOptions, NitroFetchRequest } from "nitropack";
-import { useToastError } from "~/composables/toast";
-import { authClient, clearSessionCache } from "~/utils/auth";
-
 export function getApiUrl() {
   return useRuntimeConfig().public.apiUrl;
 }
@@ -11,45 +7,11 @@ export function getImageUrl(path?: string | null) {
   return `${useRuntimeConfig().public.imageUrl}/${path.replace(/^\/+/, "")}`;
 }
 
-let unauthorizedRedirecting = false;
-
-async function handleUnauthorized() {
-  if (unauthorizedRedirecting) return;
-  const route = useRoute();
-  if (!route.path.startsWith("/dashboard")) return;
-
-  unauthorizedRedirecting = true;
-  try {
-    clearSessionCache();
-    authClient.$store.notify("$sessionSignal");
-    clearNuxtData();
-    useToastError("Sesi Berakhir", "Silakan masuk kembali.");
-    await navigateTo("/", { replace: true });
-  } finally {
-    unauthorizedRedirecting = false;
-  }
-}
-
 export function apiFetch<T = unknown>(
-  request: NitroFetchRequest,
-  options?: NitroFetchOptions<NitroFetchRequest>,
+  request: Parameters<typeof $fetch>[0],
+  options?: Parameters<typeof $fetch>[1],
 ) {
-  return $fetch<T>(request, {
-    baseURL: getApiUrl(),
-    credentials: "include",
-    ...options,
-    async onResponseError(context) {
-      if (context.response.status === 401) {
-        void handleUnauthorized();
-      }
-      const callerHook = options?.onResponseError;
-      if (Array.isArray(callerHook)) {
-        for (const fn of callerHook) await fn(context);
-      } else {
-        await callerHook?.(context);
-      }
-    },
-  });
+  return useNuxtApp().$api<T>(request, options);
 }
 
 interface PaginatedResult<T> {
@@ -60,15 +22,18 @@ interface PaginatedResult<T> {
 export async function fetchAllPages<T>(
   path: string,
   query: Record<string, unknown> = {},
-  limit = 100,
+  options: { limit?: number; signal?: AbortSignal } = {},
 ): Promise<T[]> {
+  const { limit = 100, signal } = options;
   const results: T[] = [];
   let page = 1;
   let total = 0;
 
   do {
+    signal?.throwIfAborted();
     const response = await apiFetch<PaginatedResult<T>>(path, {
       query: { ...query, page, limit },
+      signal,
     });
     results.push(...response.data);
     total = Number(response.total) || 0;
@@ -79,12 +44,7 @@ export async function fetchAllPages<T>(
   return results;
 }
 
-export const useApi = createUseFetch({
-  baseURL: () => getApiUrl(),
-  credentials: "include",
-  onResponseError({ response }) {
-    if (response.status === 401) {
-      void handleUnauthorized();
-    }
-  },
-});
+export const useApi = createUseFetch((callerOptions) => ({
+  $fetch: useNuxtApp().$api as typeof $fetch,
+  ...callerOptions,
+}));

@@ -5,16 +5,24 @@ import SelectKelompok from "~/components/select/SelectKelompok.vue";
 import DataTable from "~/components/table/DataTable.vue";
 import { useApi } from "~/composables/fetch";
 import { openModal } from "~/composables/modal";
+import { JURNAL_LIST_KEY } from "~/features/jurnal/data";
 import ModalGenerateShu from "~/features/shu/components/ModalGenerateShu.vue";
 import ModalPengalihanShu from "~/features/shu/components/ModalPengalihanShu.vue";
+import { SHU_LIST_KEY } from "~/features/shu/model";
 import { getJakartaYear } from "~/utils/date";
-import { monitoringShuColumns } from "./model";
+import {
+  MONITORING_SHU_KEY,
+  MONITORING_SIMPANAN_KEY,
+  monitoringShuColumns,
+  SHU_REFERENSI_KEY,
+} from "./model";
 
-const tahun = ref(getJakartaYear());
-const idKelompok = ref<number>();
+const tahun = shallowRef(getJakartaYear());
+const idKelompok = shallowRef<number>();
 const { data, status, error, refresh } = useApi<{ data: MonitoringShu[] }>(
   "/api/v1/shu/monitoring",
   {
+    key: MONITORING_SHU_KEY,
     query: { tahun, idKelompok },
   },
 );
@@ -24,6 +32,7 @@ const {
   error: referensiError,
   refresh: refreshReferensi,
 } = useApi<ReferensiShu>("/api/v1/shu/referensi", {
+  key: SHU_REFERENSI_KEY,
   query: { tahun },
 });
 const currentReferensi = computed(() =>
@@ -46,7 +55,12 @@ function updateTahun(value: number) {
 }
 
 async function refreshAfterChange() {
-  await Promise.all([refresh(), refreshReferensi()]);
+  clearNuxtData((key) => key.startsWith("simpanan-saldo-"));
+  await Promise.all([
+    refresh(),
+    refreshReferensi(),
+    refreshNuxtData([SHU_LIST_KEY, MONITORING_SIMPANAN_KEY, JURNAL_LIST_KEY]),
+  ]);
 }
 
 function generateShu() {
@@ -62,7 +76,7 @@ function transferShu() {
 
 <template>
   <div class="min-w-0 space-y-6">
-    <h1 class="text-2xl font-semibold text-highlighted">Monitoring SHU</h1>
+    <h2 class="text-2xl font-semibold text-highlighted">Monitoring SHU</h2>
     <div class="flex flex-wrap items-end gap-3">
       <UFormField label="Tahun">
         <UInputNumber
@@ -71,13 +85,13 @@ function transferShu() {
           :max="9999"
           :step="1"
           :format-options="{ useGrouping: false, maximumFractionDigits: 0 }"
-          aria-label="Filter tahun monitoring SHU"
+          disable-wheel-change
           class="w-40"
           @update:model-value="updateTahun"
         />
       </UFormField>
       <UFormField label="Kelompok" class="w-full sm:max-w-xs">
-        <SelectKelompok v-model="idKelompok" aria-label="Filter kelompok SHU" class="w-full" />
+        <SelectKelompok v-model="idKelompok" class="w-full" />
       </UFormField>
       <UButton
         v-if="idKelompok !== undefined"
@@ -99,6 +113,7 @@ function transferShu() {
     </div>
     <UAlert
       v-if="referensiError"
+      role="alert"
       title="Gagal Memuat Referensi SHU"
       color="error"
       variant="subtle"
@@ -107,6 +122,7 @@ function transferShu() {
     <UCard class="min-w-0">
       <UAlert
         v-if="error"
+        role="alert"
         title="Gagal Memuat Monitoring SHU"
         color="error"
         variant="subtle"
@@ -114,7 +130,7 @@ function transferShu() {
       />
       <DataTable
         v-else
-        :data="status === 'success' ? (data?.data ?? []) : []"
+        :data="data?.data ?? []"
         :columns="monitoringShuColumns"
         :loading="status === 'pending'"
         enumerate
