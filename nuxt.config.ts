@@ -47,6 +47,7 @@ export default defineNuxtConfig({
     headers: {
       crossOriginResourcePolicy: "same-site",
       contentSecurityPolicy: {
+        "script-src": false,
         "img-src": ["'self'", "data:", "blob:", "https://assets.ubberkahamanah.my.id"],
       },
     },
