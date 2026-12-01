@@ -20,18 +20,18 @@
     "check": "vp check && nuxt typecheck"
   },
   "dependencies": {
-    "@iconify-json/tabler": "^1.2.47",
+    "@iconify-json/tabler": "^1.2.48",
     "@nuxt/image": "2.2.1",
     "@nuxt/ui": "^4.13.1",
     "@tanstack/charts": "^1.5.0",
     "@vueuse/nuxt": "^15.1.0",
     "better-auth": "^1.7.29",
-    "nuxt": "^4.7.0",
+    "nuxt": "^4.7.1",
     "nuxt-security": "2.7.0",
     "tailwindcss": "^4.3.5",
     "temporal-polyfill": "^1.0.9",
     "vue": "^3.5.46",
-    "vue-router": "^5.5.3",
+    "vue-router": "^5.6.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
