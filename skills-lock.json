@@ -1,26 +1,40 @@
 {
-  "version": 2,
   "skills": {
+    "frontend-design": {
+      "commit": "6e83444ffacecd38b93d1be8381967de84a427f6",
+      "computedHash": "83485963700bcf11d5bf78118facb301676b69d918fee2e45a95e7f1a2840f6c",
+      "skillPath": "skills/frontend-design/SKILL.md",
+      "source": "anthropics/skills",
+      "sourceType": "github"
+    },
     "modern-web-guidance": {
-      "source": "GoogleChrome/modern-web-guidance",
       "commit": "2b4aa13a72dd47cd135b06ce5abfccd92e19b24f",
-      "sourceType": "github",
+      "computedHash": "1a97aea5d1c5abbf1b7b022ae7a2833a014627f741ba3cbd8cb6249a3ab359db",
       "skillPath": "skills/modern-web-guidance/SKILL.md",
-      "computedHash": "1a97aea5d1c5abbf1b7b022ae7a2833a014627f741ba3cbd8cb6249a3ab359db"
+      "source": "GoogleChrome/modern-web-guidance",
+      "sourceType": "github"
     },
     "nuxt": {
-      "source": "onmax/nuxt-skills",
       "commit": "c58c556bb708349857459167935fce3d01312056",
-      "sourceType": "github",
+      "computedHash": "e5a8ab37c060456a4922dcce4b0e76a08ea32f479dcaf177f9139b4720182353",
       "skillPath": "skills/nuxt/SKILL.md",
-      "computedHash": "e5a8ab37c060456a4922dcce4b0e76a08ea32f479dcaf177f9139b4720182353"
+      "source": "onmax/nuxt-skills",
+      "sourceType": "github"
+    },
+    "nuxt-ui": {
+      "commit": "c58c556bb708349857459167935fce3d01312056",
+      "computedHash": "e234427f27dbd30210d55d0fa55c8f713207c1dc4f919830c18ede665828c3bd",
+      "skillPath": "skills/nuxt-ui/SKILL.md",
+      "source": "onmax/nuxt-skills",
+      "sourceType": "github"
     },
     "vue-best-practices": {
-      "source": "vuejs-ai/skills",
       "commit": "198f0cd8f7f9c0a3d9b566ccc16de6677519ee78",
-      "sourceType": "github",
+      "computedHash": "2b4ee45c8b9d77d99896c510ca1c0ecb56914b7bdda84dcbd872f3941d3b9f54",
       "skillPath": "skills/vue-best-practices/SKILL.md",
-      "computedHash": "2b4ee45c8b9d77d99896c510ca1c0ecb56914b7bdda84dcbd872f3941d3b9f54"
+      "source": "vuejs-ai/skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
