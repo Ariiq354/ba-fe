@@ -3,7 +3,7 @@ import type { FormSubmitEvent } from "@nuxt/ui";
 import type { LoginSchema } from "./model";
 import InputPassword from "~/components/input/InputPassword.vue";
 import { useToastError } from "~/composables/toast";
-import { authClient, clearSessionCache } from "~/utils/auth";
+import { authClient } from "~/utils/auth";
 import AuthCardLayout from "./components/AuthCardLayout.vue";
 import { initLoginFormdata, loginSchema } from "./model";
 
@@ -37,7 +37,6 @@ async function onSubmit(event: FormSubmitEvent<LoginSchema>) {
       return;
     }
 
-    clearSessionCache();
     await navigateTo("/dashboard", { replace: true });
   } catch {
     useToastError("Login Gagal", "Terjadi kesalahan. Silakan coba lagi beberapa saat lagi.");

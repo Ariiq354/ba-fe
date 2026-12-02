@@ -6,7 +6,7 @@ import { useToastError } from "~/composables/toast";
 import ModalChangePassword from "~/features/auth/components/ModalChangePassword.vue";
 import ModalImpersonate from "~/features/auth/components/ModalImpersonate.vue";
 import ModalChangeProfile from "~/features/pengguna/components/ModalChangeProfile.vue";
-import { authClient, clearSessionCache, hasRole } from "~/utils/auth";
+import { authClient, hasRole } from "~/utils/auth";
 import { extractErrorMessage } from "~/utils/error";
 import DashboardNavigationMenu from "./DashboardNavigationMenu.vue";
 
@@ -37,7 +37,7 @@ async function signOut() {
     if (error) {
       throw new Error(error.message || "Terjadi kesalahan saat keluar, silakan coba lagi.");
     }
-    clearSessionCache();
+
     clearNuxtData();
     await navigateTo("/", { replace: true });
   } catch (error) {

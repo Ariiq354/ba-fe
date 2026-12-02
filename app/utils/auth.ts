@@ -31,76 +31,15 @@ function createAppAuthClient(baseURL: string) {
 }
 
 type AppAuthClient = ReturnType<typeof createAppAuthClient>;
-type SessionData = Awaited<ReturnType<AppAuthClient["getSession"]>>["data"];
 
-const SESSION_CACHE_TTL_MS = 30_000;
-
-let cachedAuthClient: AppAuthClient | undefined;
-let cachedSession: { value: SessionData; expiresAt: number } | undefined;
-let pendingSession: Promise<SessionData> | undefined;
-let sessionCacheVersion = 0;
-
-export function clearSessionCache() {
-  sessionCacheVersion++;
-  cachedSession = undefined;
-  pendingSession = undefined;
-}
-
-function getAuthClient(): AppAuthClient {
-  if (!cachedAuthClient) {
-    const instance = createAppAuthClient(useRuntimeConfig().public.apiUrl);
-    instance.$store.listen("$sessionSignal", () => {
-      clearSessionCache();
-    });
-    instance.$store.atoms.session?.listen((state) => {
-      if (!state.isPending && !state.isRefetching && !state.error) {
-        cachedSession = {
-          value: state.data,
-          expiresAt: Date.now() + SESSION_CACHE_TTL_MS,
-        };
-      }
-    });
-    cachedAuthClient = instance;
-  }
-  return cachedAuthClient;
-}
+let authClientInstance: AppAuthClient | undefined;
 
 export const authClient = new Proxy({} as AppAuthClient, {
   get(_target, prop) {
-    return Reflect.get(getAuthClient(), prop);
+    authClientInstance ??= createAppAuthClient(useRuntimeConfig().public.apiUrl);
+    return Reflect.get(authClientInstance, prop);
   },
 });
-
-export async function getSessionCached(force = false): Promise<SessionData> {
-  const now = Date.now();
-  if (!force && cachedSession && now < cachedSession.expiresAt) {
-    return cachedSession.value;
-  }
-
-  if (!pendingSession) {
-    const version = sessionCacheVersion;
-    const request = (async () => {
-      const { data } = await authClient.getSession();
-      if (version === sessionCacheVersion) {
-        cachedSession = {
-          value: data,
-          expiresAt: Date.now() + SESSION_CACHE_TTL_MS,
-        };
-        if (data) {
-          authClient.hydrateSession(data);
-        }
-      }
-      return data;
-    })().finally(() => {
-      if (pendingSession === request) {
-        pendingSession = undefined;
-      }
-    });
-    pendingSession = request;
-  }
-
-  return pendingSession;
-}
 
 type RoleName = keyof typeof roles;
 type Resource = keyof typeof statement;

@@ -1,6 +1,6 @@
 import type { FetchContext } from "ofetch";
 import { useToastError } from "~/composables/toast";
-import { authClient, clearSessionCache } from "~/utils/auth";
+import { authClient } from "~/utils/auth";
 
 export default defineNuxtPlugin((nuxtApp) => {
   const config = useRuntimeConfig();
@@ -15,7 +15,6 @@ export default defineNuxtPlugin((nuxtApp) => {
 
       unauthorizedRedirecting = true;
       try {
-        clearSessionCache();
         authClient.$store.notify("$sessionSignal");
         clearNuxtData();
         useToastError("Sesi Berakhir", "Silakan masuk kembali.");

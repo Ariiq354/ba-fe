@@ -1,4 +1,4 @@
-import { can, getSessionCached, hasRole } from "~/utils/auth";
+import { authClient, can, hasRole } from "~/utils/auth";
 
 const routeResources = {
   "master-akun": "masterAkun",
@@ -25,35 +25,37 @@ const adminPaths = [
 ];
 
 export default defineNuxtRouteMiddleware(async (to) => {
-  const session = await getSessionCached();
+  const isAuthPage = to.path === "/" || to.path === "/register";
+  if (!isAuthPage && !to.path.startsWith("/dashboard")) return;
 
-  if (to.path === "/" || to.path === "/register") {
+  const { data: session } = await authClient.getSession();
+  if (session) authClient.hydrateSession(session);
+
+  if (isAuthPage) {
     if (session) {
       return navigateTo({ path: "/dashboard" });
     }
     return;
   }
 
-  if (to.path.startsWith("/dashboard")) {
-    if (!session) {
-      return navigateTo({ path: "/" });
-    }
+  if (!session) {
+    return navigateTo({ path: "/" });
+  }
 
+  if (
+    !hasRole(session.user.role, "admin") &&
+    adminPaths.some((path) => to.path === path || to.path.startsWith(`${path}/`))
+  ) {
+    return navigateTo({ path: "/dashboard" });
+  }
+
+  for (const [route, resource] of Object.entries(routeResources)) {
+    const path = `/dashboard/${route}`;
     if (
-      !hasRole(session.user.role, "admin") &&
-      adminPaths.some((path) => to.path === path || to.path.startsWith(`${path}/`))
+      (to.path === path || to.path.startsWith(`${path}/`)) &&
+      !can(session.user.role, resource, "view")
     ) {
       return navigateTo({ path: "/dashboard" });
-    }
-
-    for (const [route, resource] of Object.entries(routeResources)) {
-      const path = `/dashboard/${route}`;
-      if (
-        (to.path === path || to.path.startsWith(`${path}/`)) &&
-        !can(session.user.role, resource, "view")
-      ) {
-        return navigateTo({ path: "/dashboard" });
-      }
     }
   }
 });
