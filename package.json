@@ -12,12 +12,10 @@
     "deploy:preview": "wrangler versions upload --config wrangler.jsonc",
     "postinstall": "nuxt prepare",
     "prepare": "vp config --no-agent",
-    "lint": "vp lint",
-    "lint:fix": "vp lint --fix",
+    "lint": "vp lint --fix",
     "fmt": "vp fmt",
-    "fmt:check": "vp fmt --check",
-    "typecheck": "nuxt typecheck",
-    "check": "vp check && nuxt typecheck"
+    "check": "nuxt typecheck",
+    "cleanup": "nuxt cleanup"
   },
   "dependencies": {
     "@iconify-json/tabler": "^1.2.48",
