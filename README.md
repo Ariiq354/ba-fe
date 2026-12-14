@@ -1,7 +1,7 @@
 # BA Frontend
 
 Frontend Nuxt SPA (`ssr: false`) yang di-deploy sebagai website statis di
-Cloudflare Workers Static Assets. URL API dan gambar dikonfigurasi melalui
+Railway Websites. URL API dan gambar dikonfigurasi melalui
 `runtimeConfig.public` di `nuxt.config.ts`.
 
 ## Development
@@ -38,70 +38,65 @@ Untuk integrasi editor, pasang ekstensi **Oxc** di VS Code atau **oxc-zed** di Z
 
 ```bash
 bun run generate
-bun run preview:cloudflare
+bun run preview
 ```
 
-Output statis ada di `.output/public`. Preview Cloudflare lokal tersedia di
-`http://localhost:8787`.
+Output statis ditulis langsung ke direktori `dist/` melalui `nitro.output.publicDir`
+di `nuxt.config.ts` dengan preset `static`.
 
-`wrangler.jsonc` mengatur direktori output dan fallback SPA ke `index.html`,
-sehingga URL halaman bisa dibuka langsung atau di-refresh. Header HTTP ada di
-`public/_headers`; cache immutable hanya diterapkan pada aset build `/_nuxt/`.
+- `railpack.json` mengatur step build Railway agar menjalankan `bun run generate`.
+- `public/_redirects` mengatur fallback SPA (`/* /index.html 200`), sehingga URL
+  halaman bisa dibuka langsung atau di-refresh.
+- `public/_headers` mengatur security header dan cache immutable untuk `/_nuxt/*`.
 
-Preset Nitro ditetapkan ke `static` di `nuxt.config.ts` agar environment Workers
-CI tetap menghasilkan website statis. Script Wrangler memakai konfigurasi root
-secara eksplisit agar redirect konfigurasi sisa build server tidak ikut dipakai.
+## Deploy ke Railway Websites dari Git
 
-## Deploy ke Cloudflare dari Git
+1. Buka [railway.com/new](https://railway.com/new) dan pilih **Website** (atau di
+   project Railway yang ada, klik **Create** / `⌘K` lalu pilih **Website**).
+2. Pilih repository GitHub ini.
 
-Hubungkan repository ini melalui dashboard **Workers & Pages → Create
-application → Import a repository**, lalu isi:
+Railpack otomatis mendeteksi Bun (`bun.lock`), menjalankan `bun run generate`
+sesuai `railpack.json`, dan menyajikan folder `dist/` sebagai static site di
+Railway CDN tanpa container.
 
-| Pengaturan            | Nilai                      |
-| --------------------- | -------------------------- |
-| Worker name           | `ba-fe`                    |
-| Production branch     | Branch produksi repository |
-| Build command         | `bun run generate`         |
-| Deploy command        | `bun run deploy`           |
-| Preview command       | `bun run deploy:preview`   |
-| Path / Root directory | `/`                        |
-| API token             | `Create new token`         |
+Pengaturan di tab **Settings** Website (opsional untuk override eksplisit):
 
-Jika nama Worker berbeda, sesuaikan `name` di `wrangler.jsonc`. Preview builds
-bisa diaktifkan untuk branch lain; `deploy:preview` mengunggah versi preview
-tanpa mempromosikannya ke produksi.
+| Pengaturan       | Nilai                      |
+| ---------------- | -------------------------- |
+| Website type     | `Static site` / `Detected` |
+| Output directory | `dist`                     |
+| Fallback file    | `index.html`               |
 
-Pada pengaturan build, set `NODE_VERSION=22.22.3` dan `BUN_VERSION=1.4.3`.
-Cloudflare menginstal dependencies sebelum menjalankan build command.
+Jika ingin mengunci versi runtime di Railway, tambahkan environment variable
+`RAILPACK_NODE_VERSION` dan `RAILPACK_BUN_VERSION` pada service Website.
 
 ## Deploy dari lokal
 
-Login Cloudflare sekali sebelum deployment pertama:
+Pasang [Railway CLI](https://docs.railway.com/cli) lalu login sekali sebelum
+deployment pertama:
 
 ```bash
-bunx wrangler login
+railway login
 ```
 
-Build lalu deploy:
+Deploy ke Railway Websites:
 
 ```bash
-bun run generate
 bun run deploy
 ```
 
-Untuk validasi konfigurasi tanpa upload:
-
-```bash
-bun run deploy --dry-run
-```
+Perintah tersebut menjalankan `railway up --website`. Jika direktori belum
+ter-link ke service Website, CLI akan membuatnya otomatis, melakukan build via
+Railpack, dan mencetak URL `*.up.railway.app`.
 
 ## Domain dan autentikasi
 
-Tambahkan domain frontend melalui pengaturan **Domains & Routes** Worker.
-Jika domain frontend berubah, sesuaikan CORS dan `trustedOrigins` Better Auth
-di backend. Request frontend memakai `credentials: "include"`; gunakan domain
-frontend di bawah `ubberkahamanah.my.id` untuk pengujian login dengan API saat
-ini agar tetap same-site. Preview `workers.dev` berbeda site dengan domain API.
+Tambahkan custom domain melalui **Settings → Networking** pada service Website
+Railway. Jika domain frontend berubah, sesuaikan CORS dan `trustedOrigins` Better
+Auth di backend. Request frontend memakai `credentials: "include"`; gunakan
+domain frontend di bawah `ubberkahamanah.my.id` untuk pengujian login dengan API
+saat ini agar tetap same-site. Domain bawaan `*.up.railway.app` berbeda site
+dengan domain API.
 
 Sebelum memindahkan domain produksi, cek login, refresh URL halaman, request API,
 upload, dan gambar pada deployment baru.

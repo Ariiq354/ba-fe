@@ -21,6 +21,9 @@ export default defineNuxtConfig({
 
   nitro: {
     preset: "static",
+    output: {
+      publicDir: "dist",
+    },
   },
 
   modules: ["nuxt-security", "@nuxt/ui", "@nuxt/image", "@vueuse/nuxt"],
